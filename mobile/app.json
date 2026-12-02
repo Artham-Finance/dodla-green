@@ -40,6 +40,17 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "prakash-developer",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ac88b352-022a-4973-bc2c-f457a137bb62"
+      }
     }
   }
 }
