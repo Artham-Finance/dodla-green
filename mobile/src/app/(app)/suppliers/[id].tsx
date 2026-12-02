@@ -1,13 +1,15 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 
 import { DocThumb } from '@/components/doc-thumb';
-import { Btn, Card, ErrorBox, Field, H1, KV, Loading, Muted, Screen, StatusBadge } from '@/components/ui';
+import { Btn, Card, ErrorBox, Field, H1, KV, Loading, Muted, Screen, StatusBadge, SumRow } from '@/components/ui';
 import { useSession } from '@/ctx';
 import { api } from '@/lib/api';
 import { can } from '@/lib/perm';
 import { dateText, dateTimeText, mobileText, type SupplierDetail, type SupplierStatus } from '@/lib/types';
+import type { Books, FarmerRow } from '@/lib/books';
+import { inr, lakhs } from '@/lib/format';
 import { useLoad } from '@/lib/use-load';
 import { usePalette } from '@/lib/use-palette';
 
@@ -66,6 +68,8 @@ export default function SupplierPage() {
         </Card>
       ) : null}
 
+      {s.status === 'Active' || s.status === 'Suspended' ? <SupplierBooks sid={s.id} /> : null}
+
       <Card title="Business">
         <KV k="Trade name" v={s.tradeName} />
         <KV k="Contact" v={s.contact} />
@@ -108,5 +112,49 @@ export default function SupplierPage() {
         </Card>
       ) : null}
     </Screen>
+  );
+}
+
+// The supplier's books for Dodla (web app supplier sheet): fund position,
+// the settlement position, farmers; and the money actions by role.
+function SupplierBooks({ sid }: { sid: number }) {
+  const c = usePalette();
+  const { me } = useSession();
+  const { data: b } = useLoad<Books>(`/suppliers/${sid}/books`);
+  const { data: farmers } = useLoad<FarmerRow[]>(`/farmers?supplierId=${sid}`);
+  if (!b) return <Loading />;
+  const f = b.fundsInHand, net = b.account.net;
+  return (
+    <>
+      <Card title="Fund position">
+        <SumRow k="Funds disbursed" v={f.received} />
+        <SumRow sign="−" k="Distributed to farmers" v={f.givenToFarmers} />
+        {f.ownExpenses ? <SumRow sign="−" k="Own expenses" v={f.ownExpenses} /> : null}
+        <SumRow k="Available balance" v={f.available} strong />
+      </Card>
+      <Card title="Settlement">
+        <SumRow k="Accepted supply" v={b.account.accepted} />
+        <SumRow sign="−" k="Funds and settlements paid" v={b.account.funds + b.account.paid} />
+        {b.account.repd ? <SumRow sign="+" k="Repaid to Dodla" v={b.account.repd} /> : null}
+        {b.account.adjCr || b.account.adjDr ? <SumRow sign="±" k="Adjustments" v={b.account.adjCr - b.account.adjDr} /> : null}
+        <Text style={{ color: net > 0 ? c.amber : c.ink, fontWeight: '800', fontSize: 16, paddingTop: 4 }}>{b.account.position}</Text>
+        {b.account.pendN ? <Muted small>{b.account.pendN} invoice(s) waiting · {inr(b.account.pendVal)}</Muted> : null}
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          {can(me, 'pay') ? <Btn small label="Send funds" onPress={() => router.push({ pathname: '/suppliers/fund', params: { sid: String(sid), kind: 'advance' } })} /> : null}
+          {can(me, 'pay') && net > 0 ? <Btn small kind="ghost" label="Pay settlement" onPress={() => router.push({ pathname: '/suppliers/fund', params: { sid: String(sid), kind: 'settlement' } })} /> : null}
+          {can(me, 'decide') ? <Btn small kind="ghost" label="Adjustment" onPress={() => router.push({ pathname: '/suppliers/adjust', params: { sid: String(sid) } })} /> : null}
+        </View>
+      </Card>
+      <Card title={`Farmers · ${b.farmers.count}`}>
+        <Muted small>Advances outstanding {lakhs(b.farmers.advanceOutstanding)} · payable to farmers {lakhs(b.farmers.payableToFarmers)}</Muted>
+        {(farmers ?? []).map(x => (
+          <Pressable key={x.id} onPress={() => router.push(`/suppliers/farmer/${x.id}`)} accessibilityRole="button"
+            style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
+            <Text style={{ color: c.ink }}>{x.name} <Text style={{ color: c.muted }}>· {x.code}</Text></Text>
+            <Text style={{ color: x.payable ? c.amber : c.ink }}>{x.outstanding ? inr(x.outstanding) : x.payable ? inr(x.payable) + ' payable' : '₹0'} ›</Text>
+          </Pressable>
+        ))}
+      </Card>
+    </>
   );
 }

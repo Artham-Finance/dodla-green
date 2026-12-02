@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PhotoSlot } from '@/components/photo-picker';
-import { Btn, Card, ErrorBox, H1, Loading, Muted, Note, Screen } from '@/components/ui';
+import { Btn, Card, ErrorBox, H1, Loading, Muted, Note, Screen, SumRow } from '@/components/ui';
 import { useSession } from '@/ctx';
 import { upload } from '@/lib/api';
 import { DOC_TYPES, ROLE_LABEL, type DocType, type SupplierDetail } from '@/lib/types';
@@ -129,10 +129,33 @@ function StaffHome() {
           </Pressable>
         ))}
       </View>
-      <Card title="Funds and reports">
-        <Muted>Funds position, invoices and reports will show here in the next update of the app.</Muted>
-      </Card>
+      <StaffFunds />
     </Screen>
+  );
+}
+
+// Funds position across suppliers (web app Funds position) and what waits
+// for Dodla.
+interface Position { totals: { disbursed: number; toFarmers: number; ownExpenses: number; available: number }; suppliers: { pendingInvoices: number; pendingRepayments: number }[] }
+function StaffFunds() {
+  const { data } = useLoad<Position>('/funds-position');
+  if (!data) return <Loading />;
+  const t = data.totals;
+  const inv = data.suppliers.reduce((a, x) => a + x.pendingInvoices, 0), rep = data.suppliers.reduce((a, x) => a + x.pendingRepayments, 0);
+  return (
+    <>
+      {inv || rep ? (
+        <Pressable onPress={() => router.push('/approvals')} accessibilityRole="button">
+          <Note tone="amber" title="Approvals">{[inv ? `${inv} invoice${inv > 1 ? 's' : ''} waiting` : '', rep ? `${rep} repayment${rep > 1 ? 's' : ''} waiting` : ''].filter(Boolean).join(' · ') + ' ›'}</Note>
+        </Pressable>
+      ) : null}
+      <Card title="Funds position · all suppliers">
+        <SumRow k="Funds disbursed" v={t.disbursed} />
+        <SumRow sign="−" k="Distributed to farmers" v={t.toFarmers} />
+        {t.ownExpenses ? <SumRow sign="−" k="Own expenses" v={t.ownExpenses} /> : null}
+        <SumRow k="Available balance" v={t.available} strong />
+      </Card>
+    </>
   );
 }
 
