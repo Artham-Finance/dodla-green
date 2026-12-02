@@ -101,9 +101,16 @@ jobs:
           }
           served() { curl -s -m 15 "$1/version.json" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true; }
 
-          BASES="http://$HOST"
+          # Before DNS exists the bare IP is the only way in. Once the domain
+          # points here, certbot owns port 80: the domain redirects to HTTPS and
+          # the bare IP is refused (404), so the domain is what gets tested.
           if [ "$(dig +short A "$DOMAIN" @8.8.8.8 | tail -1 || true)" = "$HOST" ]; then
-            BASES="$BASES https://$DOMAIN"
+            BASES="https://$DOMAIN"
+            redir=$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "http://$DOMAIN/")
+            echo "http://$DOMAIN/ -> $redir (want 301 https://$DOMAIN/)"
+            [ "$redir" = "301 https://$DOMAIN/" ] || { echo "::error::HTTP is not redirecting to HTTPS"; exit 1; }
+          else
+            BASES="http://$HOST"
           fi
 
           for B in $BASES; do
