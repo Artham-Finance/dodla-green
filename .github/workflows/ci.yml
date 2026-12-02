@@ -45,3 +45,65 @@ jobs:
           echo "$out" | head -1
           echo "$out" | grep -E '^\s+MISSING' && { echo "::error::supplier-side text without a translation (see above)"; exit 1; }
           echo "$out" | head -1 | grep -q 'missing 0'
+
+  backend:
+    name: Backend (migrate, typecheck, tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    # A real PostgreSQL, pinned to the major version on the prod box (Ubuntu
+    # 22.04's default), so a migration using a newer-only feature fails here
+    # rather than on deploy.
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: dodla
+          POSTGRES_PASSWORD: dodla
+          POSTGRES_DB: dodla_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      TEST_DATABASE_URL: postgres://dodla:dodla@localhost:5432/dodla_ci
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Tests (migrations on an empty database, sign-in, sessions)
+        run: npm test
+
+  mobile:
+    name: Mobile (typecheck, lint, expo-doctor)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx expo lint
+      - name: expo-doctor
+        run: npx expo-doctor
