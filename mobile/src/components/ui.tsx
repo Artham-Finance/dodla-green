@@ -130,7 +130,7 @@ export function Loading() {
 }
 
 const s = StyleSheet.create({
-  screen: { padding: 16, gap: 12, paddingBottom: 48 },
+  screen: { padding: 16, gap: 12, paddingBottom: 48, width: '100%', maxWidth: 760, alignSelf: 'center' },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 },
   h1: { fontSize: 24, fontWeight: '700' },
   h3: { fontSize: 16, fontWeight: '700' },

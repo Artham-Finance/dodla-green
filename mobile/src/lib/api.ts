@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 // Where the backend is.
 // 1. EXPO_PUBLIC_API_URL (set in .env.local, or .env.production for builds).
@@ -35,13 +36,19 @@ export interface Me {
 // expo/fetch with a File from expo-file-system, the documented way to send a
 // local file in SDK 58.
 export async function upload<T>(path: string, uri: string, token: string): Promise<T> {
-  const { fetch: expoFetch } = await import('expo/fetch');
-  const { File } = await import('expo-file-system');
   const body = new FormData();
-  body.append('file', new File(uri));
   let res;
   try {
-    res = await expoFetch(API_BASE + path, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body });
+    if (Platform.OS === 'web') {
+      // in a browser the picked image is a blob: or data: URL
+      body.append('file', await (await fetch(uri)).blob(), 'upload');
+      res = await fetch(API_BASE + path, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body });
+    } else {
+      const { fetch: expoFetch } = await import('expo/fetch');
+      const { File } = await import('expo-file-system');
+      body.append('file', new File(uri));
+      res = await expoFetch(API_BASE + path, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body });
+    }
   } catch {
     throw new ApiError(0, 'Upload failed. Check your internet connection and try again.');
   }

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
+import { notify } from '@/lib/notify';
 import { useState } from 'react';
-import { Alert } from 'react-native';
 import { useSession } from '@/ctx';
 import { api, upload } from '@/lib/api';
 import { errText, useI18n } from '@/lib/i18n';
@@ -19,11 +19,11 @@ export function useSubmit() {
     setBusy(true); setError('');
     try {
       const r = await api<T>(path, { method: opts.method, body, token });
-      if (opts.attach?.uri && r.id) await upload(`/attachments/${opts.attach.type}/${r.id}`, opts.attach.uri, token!).catch(() => Alert.alert(t('Saved'), t('The photo could not be uploaded. Add it again from the record.')));
+      if (opts.attach?.uri && r.id) await upload(`/attachments/${opts.attach.type}/${r.id}`, opts.attach.uri, token!).catch(() => notify(t('Saved'), t('The photo could not be uploaded. Add it again from the record.')));
       const extra = opts.done?.(r);
       const m = r.message;
       const text = typeof m === 'string' ? m : m ? t(m.code, m.params) : '';
-      if (text || extra) Alert.alert(text || t('Saved'), extra || undefined);
+      if (text || extra) notify(text || t('Saved'), extra || undefined);
       router.back();
       return r;
     } catch (e) {

@@ -31,7 +31,10 @@ function SplashController() {
 }
 
 function RootNavigator() {
-  const { me } = useSession();
+  const { me, isLoading } = useSession();
+  // Wait for the saved session before choosing a screen, so opening a link
+  // (or reloading the website) on a signed-in page stays on that page.
+  if (isLoading) return null;
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!!me}>

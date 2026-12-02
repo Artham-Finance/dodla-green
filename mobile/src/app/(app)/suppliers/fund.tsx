@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { notify } from '@/lib/notify';
 import { useState } from 'react';
-import { Alert } from 'react-native';
 
 import { Btn, Card, Chips, ErrorBox, Field, Loading, Muted, Screen } from '@/components/ui';
 import { useSession } from '@/ctx';
@@ -27,7 +27,7 @@ export default function SendFunds() {
     setBusy(true); setErr('');
     try {
       const r = await api<{ message: string }>('/funds', { body: { supplierId: Number(sid), kind, amount: num(amount), utr, date, bankAccount: acct || undefined, purpose: purpose || undefined }, token });
-      Alert.alert('Saved', r.message); router.back();
+      notify('Saved', r.message); router.back();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
   return (

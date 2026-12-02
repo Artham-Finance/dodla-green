@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { notify } from '@/lib/notify';
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 
 import { DocThumb } from '@/components/doc-thumb';
 import { Btn, Card, ErrorBox, Field, H1, KV, Loading, Muted, Screen, StatusBadge, SumRow } from '@/components/ui';
@@ -44,7 +45,7 @@ export default function SupplierPage() {
     setBusy('pw'); setActErr('');
     try {
       await api(`/suppliers/${s!.id}/password`, { body: { password: pw }, token });
-      setPw(''); Alert.alert('Password reset', `Share the new password with ${s!.contact || s!.name} directly. They are signed out on their other devices.`);
+      setPw(''); notify('Password reset', `Share the new password with ${s!.contact || s!.name} directly. They are signed out on their other devices.`);
       reload();
     } catch (e) { setActErr((e as Error).message); } finally { setBusy(''); }
   }

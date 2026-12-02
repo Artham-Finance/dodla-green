@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { notify } from '@/lib/notify';
 import { useState } from 'react';
-import { Alert } from 'react-native';
 
 import { Btn, Card, Chips, ErrorBox, Field, Muted, Screen } from '@/components/ui';
 import { useSession } from '@/ctx';
@@ -19,7 +19,7 @@ export default function Adjust() {
     setBusy(true); setErr('');
     try {
       const r = await api<{ message: string }>('/adjustments', { body: { supplierId: Number(sid), dir, amount: num(amount), reason, date }, token });
-      Alert.alert('Saved', r.message); router.back();
+      notify('Saved', r.message); router.back();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
   return (

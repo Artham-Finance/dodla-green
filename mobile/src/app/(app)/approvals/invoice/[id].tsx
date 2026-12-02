@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { notify } from '@/lib/notify';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import {Text, View} from 'react-native';
 
 import { Btn, Card, ErrorBox, Field, KV, Loading, Muted, Screen } from '@/components/ui';
 import { useSession } from '@/ctx';
@@ -29,7 +30,7 @@ export default function InvoiceReview() {
     setBusy(decision); setErr('');
     try {
       const r = await api<{ position: string }>(`/invoices/${i!.id}/review`, { body: decision === 'Accepted' ? { decision, kg, value, note } : { decision, note }, token });
-      Alert.alert(`${i!.invNo}: ${decision === 'Accepted' ? 'accepted ' + inr(value) : decision.toLowerCase()}`, r.position);
+      notify(`${i!.invNo}: ${decision === 'Accepted' ? 'accepted ' + inr(value) : decision.toLowerCase()}`, r.position);
       router.back();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(''); }
   }

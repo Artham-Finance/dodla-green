@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Switch, Text, View } from 'react-native';
+import { notify } from '@/lib/notify';
+import {Switch, Text, View} from 'react-native';
 
 import { Btn, Card, Chips, ErrorBox, Field, Loading, Muted, Note, Screen } from '@/components/ui';
 import { useSession } from '@/ctx';
@@ -43,7 +44,7 @@ function UserCard({ u, self, onPatch }: { u: StaffUser; self: boolean; onPatch: 
   const [err, setErr] = useState('');
   const reset = async () => {
     setBusy(true); setErr('');
-    try { await api(`/users/${u.id}/password`, { body: { password: pw }, token }); setPw(''); setOpen(false); Alert.alert('Password reset', `Share it with ${u.name} directly.${self ? '' : ' They are signed out on their devices.'}`); }
+    try { await api(`/users/${u.id}/password`, { body: { password: pw }, token }); setPw(''); setOpen(false); notify('Password reset', `Share it with ${u.name} directly.${self ? '' : ' They are signed out on their devices.'}`); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (
@@ -56,7 +57,7 @@ function UserCard({ u, self, onPatch }: { u: StaffUser; self: boolean; onPatch: 
         <Text style={{ color: u.active ? c.good : c.muted, fontWeight: '600' }}>{u.active ? 'Active' : 'Inactive'}</Text>
         <Switch value={u.active} disabled={self} onValueChange={v => onPatch({ active: v })} accessibilityLabel={`${u.name} active`} />
       </View>
-      <Chips options={ROLES} value={u.role} onChange={r => (self && r !== 'admin' ? Alert.alert('Not allowed', 'You cannot remove your own Admin role.') : onPatch({ role: r }))} />
+      <Chips options={ROLES} value={u.role} onChange={r => (self && r !== 'admin' ? notify('Not allowed', 'You cannot remove your own Admin role.') : onPatch({ role: r }))} />
       {open ? (
         <View style={{ gap: 8 }}>
           <Field label="New password" hint="at least 8 characters" value={pw} onChangeText={setPw} autoCapitalize="none" autoCorrect={false} />
@@ -81,7 +82,7 @@ function AddUser({ onAdded }: { onAdded: (u: StaffUser) => void }) {
     try {
       const u = await api<StaffUser>('/users', { body: { name, login, role, password: pw }, token });
       onAdded(u); setName(''); setLogin(''); setPw('');
-      Alert.alert(`${u.name} added`, `Sign-in ID ${u.login} as ${ROLE_LABEL[u.role]}. Share the temporary password with them directly.`);
+      notify(`${u.name} added`, `Sign-in ID ${u.login} as ${ROLE_LABEL[u.role]}. Share the temporary password with them directly.`);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (
