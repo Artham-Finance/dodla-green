@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # every pull request, including ones stacked on another feature branch
   pull_request:
-    branches: [main]
   # deploy.yml calls this as its gate, so a push to main is checked exactly
   # once, before anything ships.
   workflow_call:
