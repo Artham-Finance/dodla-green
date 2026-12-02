@@ -217,15 +217,18 @@ document.addEventListener('submit', ev => {
       const id = g('login').toLowerCase(), digits = id.replace(/\D/g, '').slice(-10);
       if (!id || !g('pw')) return formErr(form, t('Enter your user ID and password.'));
       const s = DB.suppliers.find(x => x.login === id || (digits.length === 10 && /^[\d\s+]+$/.test(id) && x.mobile.replace(/\D/g, '') === digits));
-      if (!s || s.pw !== g('pw')) return formErr(form, t('Wrong user ID or password.'));
+      if (!s || s.pw == null || s.pw !== g('pw')) return formErr(form, t('Wrong user ID or password.'));
       startSession('s:' + s.id); LG = { tab: 'sup', step: 'mobile' }; landing(); savePref(); render(); window.scrollTo(0, 0);
     },
     lReg() { const s = newSupplier(form, g, false); if (!s) return; startSession('s:' + s.id); LG = { tab: 'sup', step: 'mobile' }; PH = {}; landing(); savePref(); save(t('Registration sent to Dodla for approval')); window.scrollTo(0, 0); },
     lStaff() {
-      const u = DB.users.find(x => x.login.toLowerCase() === g('login').toLowerCase());
-      if (!u || u.pw !== g('pw')) return formErr(form, 'Wrong user ID or password.');
+      const u = DB.users.find(x => x.login.toLowerCase() === g('login').toLowerCase()), pw = g('pw');
+      if (!u || !pw) return formErr(form, 'Wrong user ID or password.');
+      return pwOk(u, pw).then(ok => {
+      if (!ok) return formErr(form, 'Wrong user ID or password.');
       if (u.active === false) return formErr(form, 'This account is deactivated. Contact your Admin.');
       startSession('u:' + u.id); LG = { tab: 'sup', step: 'mobile' }; landing(); savePref(); render(); window.scrollTo(0, 0); toast('Signed in as ' + u.name + ' · ' + ROLES[u.role]);
+      });
     },
     /* master supplier */
     sFarmer() {
@@ -401,7 +404,7 @@ document.addEventListener('submit', ev => {
       if (g('pw').length < 6) return formErr(form, 'Set a temporary password of at least 6 characters.');
       DB.users.push({ id: 'u' + uid(), name: g('name'), login: g('login'), role: g('role'), active: true, pw: g('pw') }); save(g('name') + ' added as ' + ROLES[g('role')]);
     },
-    mPw() { if (g('pw').length < 6) return formErr(form, 'At least 6 characters.'); const u = DB.users.find(x => x.id === form.dataset.id); u.pw = g('pw'); S.pwFor = null; save('Password reset for ' + u.name.replace(/\.$/, '') + '. Share it with them directly.'); },
+    mPw() { if (g('pw').length < 6) return formErr(form, 'At least 6 characters.'); const u = DB.users.find(x => x.id === form.dataset.id); u.pw = g('pw'); delete u.pwHash; delete u.pwSalt; S.pwFor = null; save('Password reset for ' + u.name.replace(/\.$/, '') + '. Share it with them directly.'); },
     mMaster() {
       if (!g('en')) return formErr(form, 'Enter a name.');
       const k = form.dataset.k, arr = k === 'mat' ? DB.materials : DB[k];

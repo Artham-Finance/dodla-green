@@ -85,6 +85,31 @@ function migrate1201(D) {
   D.mig1201 = true;
 }
 
+// Production sign-in (2 Dec 2026). The one seeded account is the Admin; its
+// password is stored only as a salted SHA-256 hash, so it cannot be read from
+// the page source. The Admin creates every other staff account and sets
+// master supplier passwords. There are no demo logins.
+const ADMIN0 = () => ({ id: 'u1', name: 'Dodla Admin', login: 'dodla.admin', role: 'admin', active: true,
+  pwSalt: 'ce303e51c7882434e877d66a5106e845', pwHash: '9f12c8f11a09ba83224e79724b9ac3c6a8b25e43c148a1a09da16293dda1c4e7' });
+// browsers that opened the demo build: drop the demo logins once
+function migrate1202(D) {
+  if (D.mig1202) return;
+  D.users = (D.users || []).filter(u => u.pw !== 'dodla@123');
+  if (!D.users.some(u => u.login === 'dodla.admin')) D.users.unshift(ADMIN0());
+  if (D.users.filter(u => u.id === 'u1').length > 1) D.users.slice(1).forEach(u => { if (u.id === 'u1') u.id = 'u' + Date.now().toString(36); });
+  (D.suppliers || []).forEach(x => { if (x.pw === 'supplier@123') x.pw = null; });
+  D.mig1202 = true;
+}
+async function pwOk(u, pw) {
+  if (!u || !pw) return false;
+  if (u.pwHash) {
+    if (!(window.crypto && crypto.subtle)) return false;
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.pwSalt + ':' + pw));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('') === u.pwHash;
+  }
+  return u.pw != null && u.pw === pw;
+}
+
 /* ---------------- sample data ---------------- */
 function seed() {
   let s = 52021;
@@ -112,7 +137,7 @@ function seed() {
     return { id, code: 'MS-' + (101 + i), name, trade, contact, mobile, address, district, state, gstin, pan, veh,
       bank: { name: bank, acct: '••••' + ri(1000, 9999), ifsc, holder: name, proof: 'sample' },
       kyc: [gstin ? { type: 'GST certificate', photo: 'sample' } : null, { type: 'PAN card', photo: 'sample' }, { type: 'Cancelled cheque', photo: 'sample' }].filter(Boolean),
-      status, hist, joined: reg, selfReg: true, login: ['murugan.traders', 'lakshmi.agro', 'godavari.tc', 'duggirala.agro', 'erode.spice'][i], pw: 'supplier@123' };
+      status, hist, joined: reg, selfReg: true, login: ['murugan.traders', 'lakshmi.agro', 'godavari.tc', 'duggirala.agro', 'erode.spice'][i], pw: null };
   });
   const FN = {
     s1: [['Selvi K.', 'Avinashi'], ['Thangaraj M.', 'Dharapuram'], ['Murugan S.', 'Palladam'], ['Arumugam P.', 'Udumalpet'], ['Kavitha R.', 'Mulanur'], ['Palanisamy V.', 'Kundadam'], ['Saraswathi N.', 'Ponnapuram'], ['Ganesan T.', 'Alangiyam']],
@@ -124,8 +149,8 @@ function seed() {
   const FUND_K = { s1: 1.12, s2: 1.6, s3: 1.3, s5: 1.05 };
   const BANKS = { 'Tamil Nadu': ['Indian Bank', 'Indian Overseas Bank', 'Canara Bank', 'Tamil Nadu Grama Bank'], Telangana: ['State Bank of India', 'Telangana Grameena Bank', 'Union Bank of India'] };
   const D = { suppliers, farmers: [], cats, scats, materials, funds: [], adjs: [], fadv: [], fexp: [], fsup: [], fpay: [], frep: [], srep: [], sexp: [], invoices: [], plans: [],
-    users: [{ id: 'u1', name: 'Anand R.', login: 'anand.r', role: 'admin', active: true, pw: 'dodla@123' }, { id: 'u2', name: 'Priya S.', login: 'priya.s', role: 'management', active: true, pw: 'dodla@123' }, { id: 'u4', name: 'Meena V.', login: 'meena.v', role: 'management', active: true, pw: 'dodla@123' }, { id: 'u3', name: 'Ravi K.', login: 'ravi.k', role: 'accounts', active: true, pw: 'dodla@123' }],
-    bankAccts: ['HDFC Current ••••7781', 'ICICI Current ••••2203'], seq: { inv: 100, fm: 2000, ms: 105 }, sample: true, mig1201: true };
+    users: [ADMIN0()],
+    bankAccts: ['HDFC Current ••••7781', 'ICICI Current ••••2203'], seq: { inv: 100, fm: 2000, ms: 105 }, sample: true, mig1201: true, mig1202: true };
   let fc = 0;
   for (const sp of suppliers) for (const [name, village] of FN[sp.id] || []) {
     const digits = String(ri(2, 9)) + String(ri(100, 999)) + String(ri(10000000, 99999999));
@@ -246,6 +271,7 @@ function load() {
   if (!DB.frep) DB.frep = []; // farmer cash repayments (added 28 Nov 2026)
   if (!DB.srep) DB.srep = []; // master supplier repayments to Dodla (added 30 Nov 2026)
   migrate1201(DB);
+  migrate1202(DB); persist();
   try { const p = JSON.parse(localStorage.getItem(PREF) || '{}'); S.sess = p.sess || null; S.sessDay = p.sessDay || ''; S.sessDev = p.sessDev || ''; if (p.mv) S.mv = p.mv; if (p.lang && APP_LANGS.includes(p.lang)) S.lang = p.lang; if (p.view) S.view = p.view; } catch (e) {}
   // ?view=phone keeps the Dodla staff app in its phone layout at any window size, ?view=web keeps the web layout, ?view=auto follows the width again
   try { const v = new URLSearchParams(location.search).get('view'); if (['phone', 'web', 'auto'].includes(v)) { S.view = v; savePref(); } } catch (e) {}

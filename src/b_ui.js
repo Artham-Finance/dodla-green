@@ -182,19 +182,16 @@ function loginBody() {
       <div class="f"><label for="ls">User ID</label><input class="inp" id="ls" name="login" autocomplete="username" autocapitalize="none" value="${esc(LG.staffId || '')}"></div>
       <div class="f"><label for="lp">Password</label><input class="inp" id="lp" name="pw" type="password" autocomplete="current-password"></div>
       <button class="btn pri block" type="submit">Sign in</button>
-      <div class="small muted">${stayText()} Dodla staff accounts are created by your Admin.</div></form>
-    <div class="sample" style="flex-direction:column;align-items:flex-start"><span>Demo staff · password dodla@123</span>${DB.users.filter(u => u.active !== false).map(u => `<button class="fchip" data-act="lfillStaff" data-l="${esc(u.login)}">${esc(u.login)} · ${ROLES[u.role]}</button>`).join('')}</div>`;
+      <div class="small muted">${stayText()} Dodla staff accounts are created by your Admin.</div></form>`;
   }
   if (LG.step === 'register') return supRegForm();
-  const demo = ['Active', 'Pending', 'Suspended'].flatMap(s => DB.suppliers.filter(x => x.status === s).slice(0, s === 'Active' ? 3 : 1));
   return head + tabs + expiredNote() + `<form id="lSup" class="fcard" novalidate>
     <div class="f"><label for="lu">${t('User ID or mobile number')}</label><input class="inp" id="lu" name="login" autocomplete="username" autocapitalize="none" value="${esc(LG.prefill || '')}"></div>
     <div class="f"><label for="lpw">${t('Password')}</label><input class="inp" id="lpw" name="pw" type="password" autocomplete="current-password"></div>
     <button class="btn pri block" type="submit">${t('Sign in')}</button>
     <div class="small muted">${stayText()} ${t('Forgot your password? Contact Dodla.')}</div></form>
   <button class="btn block" data-act="lreg">${t('New master supplier? Register here')}</button>
-  <div class="small muted" style="text-align:center">${t('Farmers are registered by their master supplier. They do not need to sign in.')}</div>
-  ${demo.length ? `<div class="sample" style="flex-direction:column;align-items:flex-start"><span>${t('Demo master suppliers')} · ${t('Password')} supplier@123</span>${demo.map(s => `<button class="fchip" data-act="lfill" data-m="${esc(s.login)}">${esc(s.login)} · ${esc(s.name)} · ${t(s.status === 'Pending' ? 'Waiting for approval' : s.status)}</button>`).join('')}</div>` : ''}`;
+  <div class="small muted" style="text-align:center">${t('Farmers are registered by their master supplier. They do not need to sign in.')}</div>`;
 }
 const bankFields = (b = {}) => `<div class="f"><label for="bkN">${t('Bank name')}</label><input class="inp" id="bkN" name="bank" value="${esc(b.name || '')}"></div>
   <div class="row2"><div class="f"><label for="bkA">${t('Account number')}</label><input class="inp n" id="bkA" name="acct" inputmode="numeric" autocomplete="off" placeholder="${esc(b.acct || '')}"></div><div class="f"><label for="bkI">IFSC</label><input class="inp mono" id="bkI" name="ifsc" autocapitalize="characters" value="${esc(b.ifsc || '')}"></div></div>
