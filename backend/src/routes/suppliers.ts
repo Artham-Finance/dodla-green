@@ -5,7 +5,7 @@ import type { Db } from '../db.js';
 import { createSession, hashPassword, requireAuth, type Principal } from '../auth.js';
 import { can, staffOnly, supplierOnly } from '../perm.js';
 import { firstIssue, Password, SupplierForm, type SupplierFormT } from '../validate.js';
-import { ALLOWED_MIME, MAX_UPLOAD_BYTES, newStoredName, saveFile, storedPath } from '../storage.js';
+import { ALLOWED_MIME, MAX_UPLOAD_BYTES, newStoredName, saveFile, sniff, storedPath } from '../storage.js';
 
 export const DOC_TYPES = ['GST certificate', 'PAN card', 'Cancelled cheque or ID proof', 'Bank proof'] as const;
 type Status = 'Pending' | 'Active' | 'Rejected' | 'Suspended';
@@ -82,16 +82,6 @@ const TRANSITIONS: Record<Status, Partial<Record<Status, string>>> = {
   Suspended: { Active: 'Reactivated' },
   Rejected: {},
 };
-
-// Magic bytes, so a renamed file is not accepted as an image or a PDF.
-function sniff(buf: Buffer): string | null {
-  if (buf.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'image/jpeg';
-  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
-  if (buf.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
-  if (buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
-  if (buf.subarray(4, 8).toString('latin1') === 'ftyp' && /^(heic|heix|mif1|msf1|heis|hevc)$/.test(buf.subarray(8, 12).toString('latin1'))) return 'image/heic';
-  return null;
-}
 
 // registerLimit: self-registrations per IP per minute.
 export function supplierRoutes(app: FastifyInstance, db: Db, registerLimit: number) {
