@@ -114,7 +114,10 @@ jobs:
             check "$B/HANDOFF.md"               404
             check "$B/src/build.js"             404
             check "$B/.git/config"              404
-            curl -s -m 15 "$B/" | grep -qi '<html' || { echo "::error::$B/ is not serving the app page"; exit 1; }
+            # to a file, not a pipe: grep -q stops at the first match and curl's
+            # SIGPIPE would fail the step under pipefail.
+            curl -s -m 15 -o "$RUNNER_TEMP/index.html" "$B/"
+            grep -qi '<html' "$RUNNER_TEMP/index.html" || { echo "::error::$B/ is not serving the app page"; exit 1; }
             got=$(served "$B")
             echo "version.json commit -> $got"
             [ "$got" = "$DEPLOY_SHA" ] || { echo "::error::$B is serving '$got' but this run deployed $DEPLOY_SHA"; exit 1; }
