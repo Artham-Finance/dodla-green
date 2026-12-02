@@ -1,0 +1,785 @@
+<title>Harvest Khata</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: one phone-width column, sticky yard header, bottom tab bar, a big "+" for two-tap logging, bottom sheets for every form. */
+:root{
+  --bg:#F2F4EE; --surface:#FFFFFF; --sunk:#E8ECE3; --ink:#16211A; --muted:#5D6A60; --line:#D9DFD4;
+  --accent:#1D5C41; --accent-ink:#FFFFFF; --accent-soft:#DCEAE1;
+  --wet:#2B7AA3; --wet-soft:#DCEBF3; --dry:#B97F12; --dry-soft:#F5E9CF;
+  --warn:#B4511C; --warn-soft:#F6E1D4; --good:#2B7A4B;
+  --shadow:0 1px 2px rgba(22,33,26,.06),0 8px 24px rgba(22,33,26,.08);
+  --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --f-body:"Figtree","Segoe UI",system-ui,-apple-system,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0E1411; --surface:#17201B; --sunk:#1F2A23; --ink:#E6ECE5; --muted:#9AA79D; --line:#2A362E;
+  --accent:#5CBF8C; --accent-ink:#0B1A11; --accent-soft:#1E3529;
+  --wet:#6DB4DA; --wet-soft:#18303D; --dry:#E2AE4A; --dry-soft:#3A2E14;
+  --warn:#EE9364; --warn-soft:#3D2418; --good:#6CC892;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1411; --surface:#17201B; --sunk:#1F2A23; --ink:#E6ECE5; --muted:#9AA79D; --line:#2A362E;
+  --accent:#5CBF8C; --accent-ink:#0B1A11; --accent-soft:#1E3529;
+  --wet:#6DB4DA; --wet-soft:#18303D; --dry:#E2AE4A; --dry-soft:#3A2E14;
+  --warn:#EE9364; --warn-soft:#3D2418; --good:#6CC892;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.3); color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px;border-radius:8px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.wrap{max-width:600px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:12px;padding-block:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.mark{width:34px;height:34px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none}
+.brand b{font-family:var(--f-display);font-weight:800;font-size:18px;letter-spacing:-.02em;display:block;line-height:1.1}
+.brand small{color:var(--muted);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.role{appearance:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 30px 8px 12px;font-size:13px;font-weight:600;max-width:46vw;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+.iconbtn{border:1px solid var(--line);background:var(--surface);width:36px;height:36px;border-radius:999px;display:grid;place-items:center;color:var(--muted);flex:none}
+
+main{padding-block:16px 128px;display:flex;flex-direction:column;gap:16px}
+.sample-note{font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sample-note span{background:var(--sunk);border-radius:999px;padding:3px 10px;font-weight:600}
+.sample-note button{border:0;background:none;color:var(--accent);font-weight:600;padding:0;text-decoration:underline;text-underline-offset:3px}
+
+h2{font-family:var(--f-display);font-weight:700;font-size:20px;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0;font-weight:700}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+.card-h .link{border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;padding:0}
+
+/* hero: wet -> dry flow */
+.hero{background:var(--accent);color:var(--accent-ink);border-radius:22px;padding:18px 18px 16px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;border:28px solid color-mix(in srgb,var(--accent-ink) 9%,transparent)}
+.hero .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.8;font-weight:700}
+.hero .big{font-family:var(--f-display);font-weight:800;font-size:46px;letter-spacing:-.035em;line-height:1;margin-top:8px}
+.hero .big small{font-family:var(--f-body);font-size:15px;font-weight:600;letter-spacing:0;opacity:.85;margin-left:4px}
+.hero .today{margin-top:6px;font-size:14px;opacity:.92}
+.flow{margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:relative;z-index:1}
+.flow div{background:color-mix(in srgb,var(--accent-ink) 12%,transparent);border-radius:12px;padding:9px 10px;min-width:0}
+.flow b{display:block;font-family:var(--f-num);font-size:16px;font-weight:600}
+.flow span{font-size:11.5px;opacity:.85;line-height:1.25;display:block}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0}
+.tile .k{font-size:12px;color:var(--muted);font-weight:600}
+.tile .v{font-family:var(--f-num);font-size:20px;font-weight:600;margin-top:2px;white-space:nowrap}
+.tile .s{font-size:12px;color:var(--muted);margin-top:2px}
+.tile.warn{background:var(--warn-soft);border-color:transparent}
+.tile.warn .v,.tile.warn .k{color:var(--warn)}
+
+/* money */
+.money{display:flex;flex-direction:column;gap:14px}
+.yard{display:flex;flex-direction:column;gap:8px}
+.yard + .yard{border-top:1px dashed var(--line);padding-top:14px}
+.yard-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.yard-h b{font-weight:700}
+.yard-h .cash{font-family:var(--f-num);font-weight:600}
+.yard-h .cash.neg{color:var(--warn)}
+.bar{height:10px;border-radius:99px;background:var(--sunk);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+
+/* chart */
+.chart svg{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font-family:var(--f-num);font-size:9px}
+
+/* rows */
+.list{display:flex;flex-direction:column}
+.day{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;display:flex;justify-content:space-between;padding:14px 2px 6px}
+.day:first-child{padding-top:0}
+.row{display:flex;align-items:center;gap:12px;padding:10px 2px;border-top:1px solid var(--line);background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;width:100%}
+.day + .row{border-top:0}
+.ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none}
+.ico.arrival{background:var(--wet-soft);color:var(--wet)}
+.ico.dry{background:var(--dry-soft);color:var(--dry)}
+.ico.spend{background:var(--sunk);color:var(--muted)}
+.ico.farmerpay{background:var(--accent-soft);color:var(--accent)}
+.ico.fund{background:var(--accent);color:var(--accent-ink)}
+.row .mid{flex:1;min-width:0}
+.row .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .sub{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .amt{text-align:right;flex:none}
+.row .amt b{font-family:var(--f-num);font-weight:600;display:block;font-size:14.5px}
+.amt .inc{color:var(--good)} .amt .wet{color:var(--wet)} .amt .dryc{color:var(--dry)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;margin-top:3px;border:0}
+.chip.ok{background:var(--accent-soft);color:var(--accent)}
+.chip.miss{background:var(--warn-soft);color:var(--warn)}
+.chip.typed{background:var(--sunk);color:var(--muted)}
+.tag{font-size:11px;font-weight:700;color:var(--muted);background:var(--sunk);border-radius:6px;padding:1px 6px;margin-right:4px}
+
+/* filters / search */
+.filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.fchip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;color:var(--muted)}
+.fchip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.search{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 14px;font-size:15px}
+
+.cats{display:flex;flex-direction:column;gap:10px}
+.cat{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.cat .bar{height:8px}
+.cat b{font-family:var(--f-num);font-weight:600;font-size:13px}
+
+/* farmers */
+.frow .av{width:38px;height:38px;border-radius:50%;background:var(--sunk);display:grid;place-items:center;font-weight:700;font-size:13px;color:var(--ink);flex:none}
+.bal{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;display:inline-block;margin-top:3px}
+.bal.due{background:var(--dry-soft);color:var(--dry)}
+.bal.adv{background:var(--wet-soft);color:var(--wet)}
+.bal.set{background:var(--accent-soft);color:var(--accent)}
+
+/* tab bar + fab */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);padding-block:6px}
+.tab{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--muted);border-radius:12px}
+.tab[aria-current="page"]{color:var(--accent)}
+.tab[aria-current="page"] svg{background:var(--accent-soft);border-radius:99px}
+.tab svg{width:44px;height:26px;padding:3px 0}
+.fab{position:fixed;z-index:21;right:max(18px,calc(50% - 282px),calc(env(safe-area-inset-right,0px) + 18px));bottom:calc(80px + env(safe-area-inset-bottom,0px));height:56px;padding:0 20px 0 16px;border-radius:18px;border:0;background:var(--ink);color:var(--bg);display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;box-shadow:var(--shadow)}
+.fab:active{transform:scale(.97)}
+
+/* sheet */
+.sheet-wrap{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.scrim{position:absolute;inset:0;background:rgba(8,14,10,.45)}
+.sheet{position:relative;width:100%;max-width:600px;max-height:92%;overflow:auto;background:var(--bg);border-radius:24px 24px 0 0;padding:8px max(18px,env(safe-area-inset-right,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 12px}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}
+.sheet .lead{color:var(--muted);font-size:13.5px;margin:2px 0 14px}
+.close{border:0;background:var(--sunk);width:34px;height:34px;border-radius:99px;display:grid;place-items:center;color:var(--muted);flex:none}
+
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.act{border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:14px;text-align:left;display:flex;flex-direction:column;gap:8px;min-height:120px}
+.act b{font-size:15.5px}
+.act span{font-size:12.5px;color:var(--muted);line-height:1.35}
+.act.wide{grid-column:1/-1;flex-direction:row;align-items:center;min-height:0}
+
+form{display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field > label,.field > .lbl{font-size:13px;font-weight:700}
+.field .opt{color:var(--muted);font-weight:500}
+.in{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 14px;font-size:16px;width:100%}
+.in.big{font-family:var(--f-num);font-size:28px;font-weight:600;padding:10px 14px}
+.unit{position:relative}
+.unit em{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--muted);font-weight:700}
+.unit.pre .in{padding-left:34px}
+.unit.pre em{left:14px;right:auto}
+.hint{font-size:12.5px;color:var(--muted)}
+.hint b{color:var(--ink);font-family:var(--f-num)}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0}
+.seg span{display:block;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600}
+.seg input:checked + span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg input:focus-visible + span{outline:2.5px solid var(--accent);outline-offset:2px}
+.photo{display:flex;align-items:center;gap:12px;border:1.5px dashed var(--line);background:var(--surface);border-radius:16px;padding:12px;cursor:pointer}
+.photo .cam{width:48px;height:48px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none;overflow:hidden}
+.photo .cam img{width:100%;height:100%;object-fit:cover}
+.photo b{display:block;font-size:14.5px}
+.photo small{color:var(--muted);font-size:12.5px}
+.photo input{position:absolute;width:1px;height:1px;opacity:0}
+.photo.has{border-style:solid;border-color:var(--accent)}
+.more{border:0;background:none;padding:0;color:var(--accent);font-weight:600;font-size:13.5px;align-self:flex-start}
+.primary{border:0;background:var(--accent);color:var(--accent-ink);border-radius:16px;padding:15px;font-size:16px;font-weight:700;width:100%}
+.secondary{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:13px;font-size:15px;font-weight:600;width:100%}
+.danger{color:var(--warn)}
+.err{color:var(--warn);font-size:13px;font-weight:600}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.fstats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 14px}
+.fstats .tile .v{font-size:18px}
+
+/* lightbox + toast */
+.lb{position:fixed;inset:0;z-index:50;background:rgba(5,9,7,.88);display:grid;place-items:center;padding:24px}
+.lb img{max-height:80vh;border-radius:12px;background:#fff}
+.lb p{color:#E6ECE5;text-align:center;font-size:13px;margin:10px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;box-shadow:var(--shadow);white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis}
+.empty{color:var(--muted);text-align:center;padding:24px 8px;font-size:14px}
+
+@media (max-width:380px){.hero .big{font-size:38px}.flow b{font-size:14px}.cat{grid-template-columns:86px 1fr auto}}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 21V10"/><path d="M12 13c-4 0-7-3-7-8 4 0 7 3 7 8z"/><path d="M12 11c0-4 3-7 7-7 0 4-3 7-7 7z"/></svg></div>
+      <div style="min-width:0"><b>Harvest Khata</b><small id="subtitle">All yards · Season 2026</small></div>
+    </div>
+    <select class="role" id="roleSel" aria-label="Viewing as"></select>
+    <button class="iconbtn" data-act="settings" aria-label="Data settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+  </div>
+</header>
+
+<main class="wrap" id="main"></main>
+
+<button class="fab" data-act="add" aria-label="Add an entry"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Log</button>
+
+<nav class="tabs" aria-label="Sections"><div class="wrap" id="tabs"></div></nav>
+
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="scrim" data-act="close"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="grab"></div><div id="sheetBody"></div></div>
+</div>
+<div class="lb" id="lb" hidden data-act="closelb"><div><img id="lbImg" alt=""><p id="lbCap"></p></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+const KEY = 'harvest-khata.v1', PREF = 'harvest-khata.pref';
+const DRY_RATIO = 0.125, DAY = 864e5;
+const CATS = ['Labour','Transport','Diesel','Drying & chopping','Yard misc'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+/* ---------- formatting (Indian conventions) ---------- */
+const inr = n => (n < 0 ? '−' : '') + '₹' + Math.abs(Math.round(n)).toLocaleString('en-IN');
+const inrC = n => { const a = Math.abs(n), s = n < 0 ? '−' : '';
+  if (a >= 1e7) return s + '₹' + (a / 1e7).toFixed(2) + ' Cr';
+  if (a >= 1e5) return s + '₹' + (a / 1e5).toFixed(a >= 1e6 ? 1 : 2) + ' L';
+  return inr(n); };
+const kg = n => Math.abs(n) >= 1000 ? (n / 1000).toFixed(Math.abs(n) >= 1e5 ? 0 : 1) + ' t' : Math.round(n).toLocaleString('en-IN') + ' kg';
+const kgFull = n => Math.round(n).toLocaleString('en-IN') + ' kg';
+const dkey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const sod = ts => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const hm = ts => new Date(ts).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+function dayLabel(key) {
+  const t = dkey(Date.now()), y = dkey(Date.now() - DAY);
+  if (key === t) return 'Today'; if (key === y) return 'Yesterday';
+  const [Y, M, D] = key.split('-').map(Number);
+  return new Date(Y, M - 1, D).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/* ---------- icons ---------- */
+const I = {
+  arrival: '<path d="M2 7h11v9H2z"/><path d="M13 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="1.8"/><circle cx="16.5" cy="18" r="1.8"/>',
+  dry: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  spend: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  farmerpay: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 21c.6-4 3.8-6 7.5-6s6.9 2 7.5 6"/>',
+  fund: '<path d="M12 3v11"/><path d="M7 9.5 12 14.5 17 9.5"/><path d="M4 20h16"/>',
+  home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
+  farmers: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.5-3.5 3-5.3 6-5.3s5.5 1.8 6 5.3"/><path d="M16 4.8a3 3 0 0 1 0 6.2M18 14.9c1.7.7 2.8 2.4 3 5.1"/>',
+  funds: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 14.5h2"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>'
+};
+const ico = (k, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+
+/* ---------- sample data ---------- */
+function seed() {
+  let s = 20260428;
+  const r = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const ri = (a, b) => Math.floor(a + r() * (b - a + 1));
+  const suppliers = [
+    { id: 's1', name: 'Sri Murugan Traders', short: 'Murugan', place: 'Dharapuram yard', reg: 'TN 39' },
+    { id: 's2', name: 'Lakshmi Agro', short: 'Lakshmi', place: 'Kangeyam yard', reg: 'TN 42' }
+  ];
+  const names = [['Ramasamy K.','Alangiyam'],['Palanisamy M.','Kolinjiwadi'],['Selvi R.','Mulanur'],['Murugesan P.','Kundadam'],['Kandasamy V.','Ponnapuram'],['Chinnasamy A.','Alangiyam'],['Saraswathi N.','Vellakoil'],['Velusamy T.','Kadaiyur'],['Arumugam S.','Uthiyur'],['Duraisamy G.','Vellakoil'],['Lakshmanan K.','Muthur'],['Thangamani P.','Kadaiyur']];
+  const farmers = names.map((n, i) => ({ id: 'f' + (i + 1), name: n[0], village: n[1], supplier: i < 6 ? 's1' : 's2', rate: [24, 25, 26, 24, 25, 26][i % 6] }));
+  const E = [], today = sod(Date.now()), now = Date.now();
+  const add = e => { if (e.ts <= now) E.push({ id: uid(), ...e }); };
+  // pre-season: owner funds the yards, yards advance money to loyal farmers (Sep–Feb)
+  for (const sp of suppliers) {
+    const mine = farmers.filter(f => f.supplier === sp.id); let tot = 0;
+    mine.forEach((f, i) => { const a = ri(4, 30) * 1000; tot += a; add({ type: 'farmerpay', supplier: sp.id, farmerId: f.id, amount: a, kind: 'advance', ts: today - (110 - i * 9) * DAY + 11 * 36e5, photo: r() > .5 ? 'sample' : null }); });
+    add({ type: 'fund', supplier: sp.id, amount: Math.ceil(tot / 50000) * 50000, mode: 'NEFT', ref: 'Pre-season farmer advances', ts: today - 116 * DAY + 10 * 36e5 });
+  }
+  const wetByDay = { s1: {}, s2: {} };
+  for (let d = 16; d >= 0; d--) {
+    const day = today - d * DAY;
+    for (const sp of suppliers) {
+      const mine = farmers.filter(f => f.supplier === sp.id);
+      if (d % 3 === 1 || d === 16) add({ type: 'fund', supplier: sp.id, amount: ri(10, 16) * 50000, mode: r() > .3 ? 'NEFT' : 'UPI', ref: 'Season working capital', ts: day + 9 * 36e5 + ri(0, 60) * 6e4 });
+      const n = ri(7, 10); let wet = 0;
+      for (let i = 0; i < n; i++) {
+        const f = mine[ri(0, mine.length - 1)], k = ri(80, 260) * 10, ts = day + (7 * 60 + i * ri(55, 80)) * 6e4;
+        wet += k;
+        add({ type: 'arrival', supplier: sp.id, farmerId: f.id, kg: k, vehicle: sp.reg + ' ' + 'ABCDEFGHKM'[ri(0, 9)] + 'XYZ'[ri(0, 2)] + ' ' + ri(1000, 9899), ewb: String(ri(1e5, 9e5)) + String(ri(1e5, 9e5)), photo: r() > .13 ? 'sample' : null, ts });
+        if (r() < .8) add({ type: 'farmerpay', supplier: sp.id, farmerId: f.id, amount: Math.round(k * f.rate * (.5 + r() * .4) / 100) * 100, kind: 'payment', photo: r() > .4 ? 'sample' : null, ts: ts + ri(30, 300) * 6e4 });
+      }
+      wetByDay[sp.id][d] = wet;
+      add({ type: 'spend', supplier: sp.id, amount: ri(18, 32) * 500, cat: 'Labour', note: 'Harvest crew · ' + ri(14, 26) + ' people', photo: null, ts: day + 18 * 36e5 });
+      add({ type: 'spend', supplier: sp.id, amount: ri(6, 14) * 500, cat: 'Transport', note: 'Field to yard · ' + ri(3, 6) + ' trips', photo: r() > .3 ? 'sample' : null, ts: day + 17 * 36e5 });
+      if (d % 2 === 0) add({ type: 'spend', supplier: sp.id, amount: ri(30, 60) * 100, cat: 'Diesel', note: 'Tractor + chopper', photo: 'sample', ts: day + 12 * 36e5 });
+      if (d % 2 === 1) add({ type: 'spend', supplier: sp.id, amount: ri(8, 14) * 500, cat: 'Drying & chopping', note: 'Drying floor crew', photo: null, ts: day + 16 * 36e5 });
+      if (r() > .4) add({ type: 'spend', supplier: sp.id, amount: ri(2, 15) * 100, cat: 'Yard misc', note: ['Tea & snacks', 'Tarpaulin repair', 'Gunny bags', 'Weighing scale battery'][ri(0, 3)], photo: null, ts: day + 15 * 36e5 });
+      // dry batches: crop harvested ~5–6 days earlier comes off the drying floor
+      if (d % 2 === 0 && d <= 10) {
+        const src = (wetByDay[sp.id][d + 5] || 0) + (wetByDay[sp.id][d + 6] || 0);
+        if (src) add({ type: 'dry', supplier: sp.id, kg: Math.round(src * (.118 + r() * .012)), note: 'Batch from ' + dayLabel(dkey(day - 6 * DAY)) + ' – ' + dayLabel(dkey(day - 5 * DAY)), ts: day + 19 * 36e5 });
+      }
+    }
+  }
+  E.sort((a, b) => b.ts - a.ts);
+  return { suppliers, farmers, entries: E, sample: true };
+}
+
+/* ---------- state ---------- */
+let DB, role = 'owner', view = 'home', spendCat = 'All', arrFilter = 'all', farmerQ = '', pendingPhoto = null;
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) DB = JSON.parse(raw); } catch (e) {}
+  if (!DB || !DB.entries) DB = seed();
+  try { const p = JSON.parse(localStorage.getItem(PREF) || '{}'); if (p.role) role = p.role; if (p.view) view = p.view; } catch (e) {}
+  if (role !== 'owner' && !DB.suppliers.some(s => s.id === role)) role = 'owner';
+}
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(DB)); return true; } catch (e) { return false; } }
+function savePref() { try { localStorage.setItem(PREF, JSON.stringify({ role, view })); } catch (e) {} }
+
+const sup = id => DB.suppliers.find(s => s.id === id);
+const farmer = id => DB.farmers.find(f => f.id === id);
+const inScope = e => role === 'owner' || e.supplier === role;
+const scoped = () => DB.entries.filter(inScope);
+const sum = (arr, f) => arr.reduce((a, e) => a + f(e), 0);
+
+function totals(list) {
+  const t = { wet: 0, dry: 0, funds: 0, spend: 0, paid: 0, todayWet: 0, todayVeh: 0, lastArr: 0, noEwb: 0, billed: 0, outCount: 0 };
+  const tk = dkey(Date.now());
+  for (const e of list) {
+    if (e.type === 'arrival') { t.wet += e.kg; if (!e.photo) t.noEwb++; if (dkey(e.ts) === tk) { t.todayWet += e.kg; t.todayVeh++; t.lastArr = Math.max(t.lastArr, e.ts); } }
+    else if (e.type === 'dry') t.dry += e.kg;
+    else if (e.type === 'fund') t.funds += e.amount;
+    else if (e.type === 'spend') { t.spend += e.amount; t.outCount++; if (e.photo) t.billed++; }
+    else if (e.type === 'farmerpay') { t.paid += e.amount; t.outCount++; if (e.photo) t.billed++; }
+  }
+  t.cash = t.funds - t.spend - t.paid;
+  t.expDry = t.wet * DRY_RATIO;
+  t.drying = Math.max(0, t.expDry - t.dry);
+  return t;
+}
+function farmerStats(fid) {
+  const f = farmer(fid), es = DB.entries.filter(e => e.farmerId === fid);
+  const k = sum(es.filter(e => e.type === 'arrival'), e => e.kg);
+  const adv = sum(es.filter(e => e.type === 'farmerpay' && e.kind === 'advance'), e => e.amount);
+  const pay = sum(es.filter(e => e.type === 'farmerpay' && e.kind !== 'advance'), e => e.amount);
+  const value = k * f.rate;
+  return { f, es, kg: k, adv, pay, value, bal: value - adv - pay, trips: es.filter(e => e.type === 'arrival').length };
+}
+const balChip = b => b > 50 ? `<span class="bal due">To pay ${inr(b)}</span>` : b < -50 ? `<span class="bal adv">Advance open ${inr(-b)}</span>` : `<span class="bal set">Settled</span>`;
+
+/* ---------- sample photo (placeholder bill) ---------- */
+function samplePhoto(e) {
+  const title = e.type === 'arrival' ? 'E-WAY BILL' : e.type === 'farmerpay' ? 'PAYMENT RECEIPT' : 'BILL / INVOICE';
+  const lines = Array.from({ length: 7 }, (_, i) => `<rect x="30" y="${120 + i * 26}" width="${140 + (i * 53) % 120}" height="8" rx="4" fill="#C9CFC4"/>`).join('');
+  const amt = e.type === 'arrival' ? kgFull(e.kg) : inr(e.amount);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="420" viewBox="0 0 320 420"><rect width="320" height="420" fill="#FBFAF6"/><rect x="18" y="18" width="284" height="384" fill="none" stroke="#D5D9CF" stroke-width="2" stroke-dasharray="6 5"/><text x="30" y="62" font-family="monospace" font-size="20" font-weight="700" fill="#1D5C41">${title}</text><text x="30" y="90" font-family="monospace" font-size="12" fill="#5D6A60">${e.ewb ? 'No. ' + e.ewb : 'Sample image'}</text>${lines}<rect x="30" y="330" width="260" height="1.5" fill="#1D5C41"/><text x="290" y="370" text-anchor="end" font-family="monospace" font-size="22" font-weight="700" fill="#16211A">${amt}</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+const photoSrc = e => e.photo === 'sample' ? samplePhoto(e) : e.photo;
+
+/* ---------- row renderers ---------- */
+function row(e) {
+  const tag = role === 'owner' ? `<span class="tag">${esc(sup(e.supplier)?.short)}</span>` : '';
+  const pchip = (ok, okTxt, missTxt) => ok ? `<button class="chip ok" data-act="photo" data-id="${e.id}">${ico('camera', 12)}${okTxt}</button>` : `<span class="chip ${missTxt === 'Typed only' ? 'typed' : 'miss'}">${missTxt}</span>`;
+  let t, sub, right;
+  if (e.type === 'arrival') {
+    t = esc(farmer(e.farmerId)?.name || 'Farmer'); sub = tag + esc(e.vehicle || '') + (e.ewb ? ' · EWB …' + esc(String(e.ewb).slice(-4)) : '') + ' · ' + hm(e.ts);
+    right = `<b class="wet">+${kgFull(e.kg)}</b>${pchip(e.photo, 'E-way bill', 'No e-way bill')}`;
+  } else if (e.type === 'dry') {
+    t = 'Dry batch off the floor'; sub = tag + esc(e.note || '') + ' · ' + hm(e.ts);
+    right = `<b class="dryc">${kgFull(e.kg)}</b><span class="hint">dry</span>`;
+  } else if (e.type === 'spend') {
+    t = esc(e.cat); sub = tag + esc(e.note || '—') + ' · ' + hm(e.ts);
+    right = `<b>−${inr(e.amount)}</b>${pchip(e.photo, 'Bill', 'Typed only')}`;
+  } else if (e.type === 'farmerpay') {
+    t = (e.kind === 'advance' ? 'Advance · ' : 'Paid · ') + esc(farmer(e.farmerId)?.name || 'Farmer'); sub = tag + esc(farmer(e.farmerId)?.village || '') + ' · ' + hm(e.ts);
+    right = `<b>−${inr(e.amount)}</b>${pchip(e.photo, 'Receipt', 'Typed only')}`;
+  } else {
+    t = 'Funds from owner'; sub = tag + esc(e.mode) + (e.ref ? ' · ' + esc(e.ref) : '');
+    right = `<b class="inc">+${inr(e.amount)}</b>`;
+  }
+  const clickable = e.farmerId ? ` data-act="farmer" data-id="${e.farmerId}"` : '';
+  return `<div class="row"${clickable} ${clickable ? 'role="button" tabindex="0"' : ''}><div class="ico ${e.type}">${ico(e.type)}</div><div class="mid"><div class="t">${t}</div><div class="sub">${sub}</div></div><div class="amt">${right}</div></div>`;
+}
+function grouped(list, totalFn) {
+  if (!list.length) return '<div class="empty">Nothing logged here yet. Tap <b>Log</b> to add the first entry.</div>';
+  const g = new Map();
+  for (const e of list) { const k = dkey(e.ts); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
+  let h = '';
+  for (const [k, es] of g) h += `<div class="day"><span>${dayLabel(k)}</span><span class="num">${totalFn ? totalFn(es) : ''}</span></div>` + es.map(row).join('');
+  return `<div class="list">${h}</div>`;
+}
+
+/* ---------- chart: wet arrivals, last 14 days ---------- */
+function chart(list) {
+  const days = 14, today = sod(Date.now()), data = [];
+  for (let i = days - 1; i >= 0; i--) { const k = dkey(today - i * DAY); data.push({ k, d: new Date(today - i * DAY), wet: 0, dry: 0 }); }
+  const idx = Object.fromEntries(data.map((d, i) => [d.k, i]));
+  for (const e of list) { const i = idx[dkey(e.ts)]; if (i === undefined) continue; if (e.type === 'arrival') data[i].wet += e.kg; }
+  const maxT = Math.max(1, ...data.map(d => d.wet / 1000));
+  const step = maxT > 30 ? 10 : maxT > 12 ? 5 : maxT > 4 ? 2 : 1, top = Math.ceil(maxT / step) * step;
+  const W = 340, H = 156, L = 30, R = 6, T = 10, B = 24, cw = (W - L - R) / days, ph = H - T - B;
+  const y = v => T + ph - (v / top) * ph;
+  let g = '';
+  for (let v = 0; v <= top; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${v}t</text>`;
+  data.forEach((d, i) => {
+    const x = L + i * cw + cw * .18, w = cw * .64, v = d.wet / 1000, isT = i === days - 1;
+    if (v > 0) g += `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${(T + ph - y(v)).toFixed(1)}" rx="3" fill="${isT ? 'var(--accent)' : 'var(--wet)'}" opacity="${isT ? 1 : .78}"><title>${dayLabel(d.k)}: ${kgFull(d.wet)} wet</title></rect>`;
+    if (i % 2 === 1 || isT) g += `<text x="${(x + w / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle"${isT ? ' style="fill:var(--accent);font-weight:600"' : ''}>${isT ? 'Today' : d.d.getDate()}</text>`;
+  });
+  const avg = sum(data.slice(0, -1), d => d.wet) / (days - 1);
+  return { svg: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Wet material received per day, last 14 days">${g}</svg>`, avg };
+}
+
+/* ---------- views ---------- */
+function vHome() {
+  const list = scoped(), t = totals(list), c = chart(list);
+  const scopeName = role === 'owner' ? 'All yards' : sup(role).place;
+  const yards = role === 'owner' ? DB.suppliers : [sup(role)];
+  const money = yards.map(sp => {
+    const yt = totals(DB.entries.filter(e => e.supplier === sp.id)), base = Math.max(yt.funds, yt.spend + yt.paid, 1);
+    const billPct = yt.outCount ? Math.round(yt.billed / yt.outCount * 100) : 0;
+    return `<div class="yard">
+      <div class="yard-h"><b>${esc(sp.name)}</b><span class="cash ${yt.cash < 0 ? 'neg' : ''}">${yt.cash < 0 ? 'Yard is owed ' + inrC(-yt.cash) : inrC(yt.cash) + ' with yard'}</span></div>
+      <div class="bar" aria-hidden="true"><i style="width:${yt.paid / base * 100}%;background:var(--accent)"></i><i style="width:${yt.spend / base * 100}%;background:var(--dry)"></i></div>
+      <div class="legend"><span><i style="background:var(--sunk);outline:1px solid var(--line)"></i>Sent ${inrC(yt.funds)}</span><span><i style="background:var(--accent)"></i>Farmers ${inrC(yt.paid)}</span><span><i style="background:var(--dry)"></i>Expenses ${inrC(yt.spend)}</span><span>${billPct}% have a photo</span></div>
+    </div>`;
+  }).join('');
+  const recent = list.slice(0, 6).map(row).join('');
+  return `
+  ${DB.sample ? `<div class="sample-note"><span>Example data</span>Sample season so you can try it out. <button data-act="settings">Start fresh</button></div>` : ''}
+  <section class="hero">
+    <div class="eyebrow">Raw material collected · ${esc(scopeName)}</div>
+    <div class="big num">${(t.wet / 1000).toFixed(1)}<small>tonnes wet this season</small></div>
+    <div class="today">Today so far: <b class="num">${kg(t.todayWet)}</b> from ${t.todayVeh} vehicle${t.todayVeh === 1 ? '' : 's'}${t.lastArr ? ' · last at ' + hm(t.lastArr) : ''}</div>
+    <div class="flow">
+      <div><b>${kg(t.expDry)}</b><span>Expected dry at 12.5%</span></div>
+      <div><b>${kg(t.dry)}</b><span>Dry, off the floor</span></div>
+      <div><b>${kg(t.drying)}</b><span>Still drying (est.)</span></div>
+    </div>
+  </section>
+  <div class="tiles">
+    <div class="tile"><div class="k">Recovery on dried batches</div><div class="v">${t.dry ? (driedRecovery(list) * 100).toFixed(1) + '%' : '—'}</div><div class="s">target 12.5%</div></div>
+    <button class="tile ${t.noEwb ? 'warn' : ''}" data-act="go" data-view="arrivals" data-filter="miss" style="text-align:left;font:inherit"><div class="k">E-way bills missing</div><div class="v">${t.noEwb}</div><div class="s">${t.noEwb ? 'arrivals without a photo' : 'every arrival has one'}</div></button>
+  </div>
+  <section class="card chart">
+    <div class="card-h"><h3>Wet arrivals · last 14 days</h3><span class="hint">avg <b>${kg(c.avg)}</b>/day</span></div>
+    ${c.svg}
+  </section>
+  <section class="card">
+    <div class="card-h"><h3>Where the money went</h3><button class="link" data-act="go" data-view="funds">Ledger</button></div>
+    <div class="money">${money}</div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h3>Latest entries</h3></div>
+    <div class="list">${recent || '<div class="empty">No entries yet. Tap <b>Log</b> to add the first one.</div>'}</div>
+  </section>`;
+}
+// recovery = dry logged ÷ wet received up to 5 days before each yard's latest dry batch
+function driedRecovery(list) {
+  let wet = 0, dry = 0;
+  for (const sp of DB.suppliers) {
+    const es = list.filter(e => e.supplier === sp.id), drys = es.filter(e => e.type === 'dry');
+    if (!drys.length) continue;
+    const cutoff = sod(Math.max(...drys.map(e => e.ts))) - 4 * DAY;
+    dry += sum(drys, e => e.kg); wet += sum(es.filter(e => e.type === 'arrival' && e.ts < cutoff), e => e.kg);
+  }
+  return wet ? dry / wet : 0;
+}
+function vArrivals() {
+  const all = scoped().filter(e => e.type === 'arrival' || e.type === 'dry');
+  const list = arrFilter === 'miss' ? all.filter(e => e.type === 'arrival' && !e.photo) : arrFilter === 'dry' ? all.filter(e => e.type === 'dry') : all;
+  const t = totals(scoped());
+  return `<div><h2>Arrivals &amp; drying</h2><div class="hint">${kgFull(t.wet)} wet received · ${kgFull(t.dry)} dry logged</div></div>
+  <div class="filters" role="group" aria-label="Filter">
+    ${[['all', 'Everything'], ['miss', `No e-way bill (${t.noEwb})`], ['dry', 'Dry batches']].map(([k, l]) => `<button class="fchip" data-act="afilter" data-f="${k}" aria-pressed="${arrFilter === k}">${l}</button>`).join('')}
+  </div>
+  <section class="card">${grouped(list, es => { const w = sum(es.filter(e => e.type === 'arrival'), e => e.kg); return w ? kg(w) + ' wet' : ''; })}</section>`;
+}
+function vSpend() {
+  const out = scoped().filter(e => e.type === 'spend' || e.type === 'farmerpay');
+  const cats = ['Farmer payments', ...CATS], totalsBy = {};
+  for (const e of out) { const c = e.type === 'farmerpay' ? 'Farmer payments' : e.cat; totalsBy[c] = (totalsBy[c] || 0) + e.amount; }
+  const max = Math.max(1, ...Object.values(totalsBy)), all = sum(out, e => e.amount);
+  const list = spendCat === 'All' ? out : out.filter(e => (e.type === 'farmerpay' ? 'Farmer payments' : e.cat) === spendCat);
+  return `<div><h2>Spending</h2><div class="hint">${inr(all)} logged this season · ${out.filter(e => e.photo).length} of ${out.length} with a photo</div></div>
+  <section class="card"><div class="cats">${cats.filter(c => totalsBy[c]).map(c => `<div class="cat"><span>${c}</span><div class="bar"><i style="width:${totalsBy[c] / max * 100}%;background:${c === 'Farmer payments' ? 'var(--accent)' : 'var(--dry)'}"></i></div><b>${inrC(totalsBy[c])}</b></div>`).join('')}</div></section>
+  <div class="filters" role="group" aria-label="Category">${['All', ...cats].map(c => `<button class="fchip" data-act="scat" data-c="${esc(c)}" aria-pressed="${spendCat === c}">${c}</button>`).join('')}</div>
+  <section class="card">${grouped(list, es => '−' + inrC(sum(es, e => e.amount)))}</section>`;
+}
+function vFarmers() {
+  const fs = DB.farmers.filter(f => role === 'owner' || f.supplier === role).map(f => farmerStats(f.id))
+    .filter(s => !farmerQ || (s.f.name + ' ' + s.f.village).toLowerCase().includes(farmerQ.toLowerCase()))
+    .sort((a, b) => b.bal - a.bal);
+  const due = sum(fs.filter(s => s.bal > 0), s => s.bal), adv = sum(fs.filter(s => s.bal < 0), s => -s.bal);
+  return `<div><h2>Farmers</h2><div class="hint">Advance, crop supplied and payments for every farmer</div></div>
+  <div class="tiles">
+    <div class="tile"><div class="k">Still to pay farmers</div><div class="v" style="color:var(--dry)">${inrC(due)}</div><div class="s">${fs.filter(s => s.bal > 50).length} farmers</div></div>
+    <div class="tile"><div class="k">Advances not yet covered</div><div class="v" style="color:var(--wet)">${inrC(adv)}</div><div class="s">crop still to come</div></div>
+  </div>
+  <input class="search" id="farmerSearch" type="search" placeholder="Search farmer or village" value="${esc(farmerQ)}" aria-label="Search farmers">
+  <section class="card"><div class="list">${fs.length ? fs.map(s => `<div class="row frow" data-act="farmer" data-id="${s.f.id}" role="button" tabindex="0"><div class="av">${esc(s.f.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</div><div class="mid"><div class="t">${esc(s.f.name)}</div><div class="sub">${role === 'owner' ? `<span class="tag">${esc(sup(s.f.supplier).short)}</span>` : ''}${esc(s.f.village)} · ${kg(s.kg)} in ${s.trips} loads · ₹${s.f.rate}/kg</div></div><div class="amt">${balChip(s.bal)}</div></div>`).join('') : '<div class="empty">No farmers match that search.</div>'}</div></section>
+  <button class="secondary" data-act="form" data-form="farmer">Add a farmer</button>`;
+}
+function vFunds() {
+  const yards = role === 'owner' ? DB.suppliers : [sup(role)];
+  return `<div><h2>Funds ledger</h2><div class="hint">Money sent to each yard against what they have logged as spent</div></div>` + yards.map(sp => {
+    const es = DB.entries.filter(e => e.supplier === sp.id).sort((a, b) => a.ts - b.ts), t = totals(es);
+    const days = new Map();
+    for (const e of es) { if (!['fund', 'spend', 'farmerpay'].includes(e.type)) continue; const k = dkey(e.ts); if (!days.has(k)) days.set(k, { in: 0, out: 0 }); const d = days.get(k); if (e.type === 'fund') d.in += e.amount; else d.out += e.amount; }
+    let bal = 0; const rows = [];
+    for (const [k, d] of days) { bal += d.in - d.out; rows.push({ k, ...d, bal }); }
+    rows.reverse();
+    return `<section class="card">
+      <div class="card-h"><h3>${esc(sp.name)}</h3><span class="hint">${esc(sp.place)}</span></div>
+      <div class="tiles" style="margin-bottom:12px">
+        <div class="tile"><div class="k">Sent by owner</div><div class="v">${inrC(t.funds)}</div></div>
+        <div class="tile"><div class="k">${t.cash < 0 ? 'Yard is owed' : 'Cash with yard'}</div><div class="v" style="color:${t.cash < 0 ? 'var(--warn)' : 'var(--good)'}">${inrC(Math.abs(t.cash))}</div></div>
+      </div>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13.5px;min-width:320px">
+        <thead><tr style="color:var(--muted);text-align:right"><th style="text-align:left;font-weight:600;padding:6px 0">Day</th><th style="font-weight:600">Received</th><th style="font-weight:600">Spent</th><th style="font-weight:600">Balance</th></tr></thead>
+        <tbody>${rows.slice(0, 14).map(r => `<tr style="border-top:1px solid var(--line);text-align:right" class="num"><td style="text-align:left;padding:8px 0;font-family:var(--f-body)">${dayLabel(r.k)}</td><td style="color:var(--good)">${r.in ? '+' + inrC(r.in) : '—'}</td><td>${r.out ? '−' + inrC(r.out) : '—'}</td><td style="font-weight:600;${r.bal < 0 ? 'color:var(--warn)' : ''}">${inrC(r.bal)}</td></tr>`).join('')}</tbody>
+      </table></div>
+      ${role === 'owner' ? `<button class="secondary" style="margin-top:12px" data-act="form" data-form="fund" data-sup="${sp.id}">Record money sent to ${esc(sp.short)}</button>` : ''}
+    </section>`;
+  }).join('');
+}
+
+const TABS = [['home', 'Home', 'home'], ['arrivals', 'Arrivals', 'arrival'], ['spend', 'Spending', 'spend'], ['farmers', 'Farmers', 'farmers'], ['funds', 'Funds', 'funds']];
+function render() {
+  const rs = $('#roleSel');
+  rs.innerHTML = `<option value="owner">Owner · all yards</option>` + DB.suppliers.map(s => `<option value="${s.id}">${esc(s.short)} yard</option>`).join('');
+  rs.value = role;
+  $('#subtitle').textContent = (role === 'owner' ? 'All yards' : sup(role).name + ' · ' + sup(role).place);
+  $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button class="tab" data-act="go" data-view="${k}" ${view === k ? 'aria-current="page"' : ''}>${ico(i, 22)}${l}</button>`).join('');
+  $('#main').innerHTML = { home: vHome, arrivals: vArrivals, spend: vSpend, farmers: vFarmers, funds: vFunds }[view]();
+  const fsr = $('#farmerSearch');
+  if (fsr) fsr.addEventListener('input', () => { farmerQ = fsr.value; const pos = fsr.selectionStart; render(); const n = $('#farmerSearch'); n.focus(); n.setSelectionRange(pos, pos); });
+}
+
+/* ---------- sheet + forms ---------- */
+function openSheet(title, lead, body, onMount) {
+  pendingPhoto = null;
+  $('#sheetBody').innerHTML = `<div class="sheet-h"><h2 id="sheetTitle">${title}</h2><button class="close" data-act="close" aria-label="Close">${ico('x', 18)}</button></div>${lead ? `<p class="lead">${lead}</p>` : ''}${body}`;
+  $('#sheet').hidden = false;
+  onMount && onMount();
+  const first = $('#sheetBody').querySelector('[autofocus]'); if (first) setTimeout(() => first.focus(), 60);
+}
+const closeSheet = () => { $('#sheet').hidden = true; pendingPhoto = null; };
+
+function supField(sel) {
+  if (role !== 'owner') return `<input type="hidden" name="sup" value="${role}">`;
+  return `<div class="field"><span class="lbl">Yard</span><div class="seg">${DB.suppliers.map((s, i) => `<label><input type="radio" name="sup" value="${s.id}" ${(sel ? sel === s.id : i === 0) ? 'checked' : ''}><span>${esc(s.short)}</span></label>`).join('')}</div></div>`;
+}
+const photoField = (lbl, sub) => `<label class="photo" id="photoBox"><span class="cam" id="photoCam">${ico('camera', 24)}</span><span><b id="photoLbl">${lbl}</b><small id="photoSub">${sub}</small></span><input type="file" id="photoIn" accept="image/*" capture="environment"></label>`;
+function farmerOptions(supId, sel) {
+  return DB.farmers.filter(f => f.supplier === supId).map(f => `<option value="${f.id}" ${sel === f.id ? 'selected' : ''}>${esc(f.name)} · ${esc(f.village)}</option>`).join('') + `<option value="__new">+ New farmer</option>`;
+}
+const curSup = form => (form.querySelector('[name=sup]:checked') || form.querySelector('[name=sup]')).value;
+
+function bindPhoto() {
+  const inp = $('#photoIn'); if (!inp) return;
+  inp.addEventListener('change', () => {
+    const file = inp.files && inp.files[0]; if (!file) return;
+    const rd = new FileReader();
+    rd.onload = () => { const img = new Image(); img.onload = () => {
+      const m = 900, sc = Math.min(1, m / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      pendingPhoto = cv.toDataURL('image/jpeg', .6);
+      $('#photoCam').innerHTML = `<img src="${pendingPhoto}" alt="">`; $('#photoBox').classList.add('has');
+      $('#photoLbl').textContent = 'Photo attached'; $('#photoSub').textContent = 'Tap to retake';
+    }; img.src = rd.result; };
+    rd.readAsDataURL(file);
+  });
+}
+function bindFarmerPicker(form, onChange) {
+  const pick = form.querySelector('#fFarmer'), nf = form.querySelector('#newFarmer');
+  const sync = () => { nf.hidden = pick.value !== '__new'; onChange && onChange(); };
+  pick.addEventListener('change', sync);
+  form.querySelectorAll('[name=sup]').forEach(r => r.addEventListener('change', () => { pick.innerHTML = farmerOptions(curSup(form)); sync(); }));
+  sync();
+}
+const newFarmerFields = `<div id="newFarmer" class="field" hidden style="background:var(--sunk);padding:12px;border-radius:14px;gap:10px">
+  <input class="in" id="nfName" placeholder="Farmer name" autocomplete="off"><input class="in" id="nfVillage" placeholder="Village" autocomplete="off">
+  <div class="unit pre"><em>₹</em><input class="in" id="nfRate" inputmode="decimal" placeholder="Rate per kg wet, e.g. 25"></div></div>`;
+function resolveFarmer(form, supId) {
+  const v = form.querySelector('#fFarmer').value;
+  if (v !== '__new') return v;
+  const name = form.querySelector('#nfName').value.trim(); if (!name) return null;
+  const f = { id: 'f' + uid(), name, village: form.querySelector('#nfVillage').value.trim() || '—', supplier: supId, rate: parseFloat(form.querySelector('#nfRate').value) || 25 };
+  DB.farmers.push(f); return f.id;
+}
+function commit(entry, msg) {
+  DB.entries.unshift({ id: uid(), ts: Date.now(), ...entry });
+  DB.entries.sort((a, b) => b.ts - a.ts);
+  const ok = persist();
+  closeSheet(); render();
+  toast(ok ? msg : msg + ' · not kept after reload (storage full)');
+}
+const err = (form, m) => { let e = form.querySelector('.err'); if (!e) { e = document.createElement('div'); e.className = 'err'; form.querySelector('.primary').before(e); } e.textContent = m; };
+const num = v => parseFloat(String(v).replace(/[^\d.]/g, ''));
+
+const FORMS = {
+  menu() {
+    openSheet('What are you logging?', 'Pick one. Each takes two fields and an optional photo.', `<div class="actions">
+      ${[['arrival', 'Arrival', 'Farmer, wet kg, e-way bill photo'], ['farmerpay', 'Pay a farmer', 'Advance or crop payment'], ['spend', 'Expense', 'Amount + what for. Bill photo if any'], ['dry', 'Dry batch', 'Kg off the drying floor']]
+        .map(([k, b, s]) => `<button class="act" data-act="form" data-form="${k}"><span class="ico ${k}">${ico(k)}</span><b>${b}</b><span>${s}</span></button>`).join('')}
+      ${role === 'owner' ? `<button class="act wide" data-act="form" data-form="fund"><span class="ico fund">${ico('fund')}</span><span style="display:flex;flex-direction:column;gap:2px"><b style="color:var(--ink)">Money sent to a yard</b><span>Record a transfer to Murugan or Lakshmi</span></span></button>` : ''}
+    </div>`);
+  },
+  arrival(o = {}) {
+    const s0 = o.sup || (role === 'owner' ? DB.suppliers[0].id : role);
+    openSheet('Raw material arrival', 'One entry per vehicle reaching the yard.', `<form id="frm" novalidate>
+      ${supField(s0)}
+      <div class="field"><label for="fFarmer">Farmer</label><select class="in" id="fFarmer">${farmerOptions(s0, o.farmer)}</select>${newFarmerFields}</div>
+      <div class="field"><label for="fKg">Wet weight</label><div class="unit"><input class="in big" id="fKg" inputmode="decimal" placeholder="0" autocomplete="off" autofocus><em>kg</em></div><div class="hint" id="kgHint">Dries to about 12.5% of wet weight</div></div>
+      ${photoField('Photo of the e-way bill', 'Opens the camera on your phone')}
+      <button type="button" class="more" id="moreBtn">Add vehicle and e-way bill number</button>
+      <div id="more" hidden style="display:flex;flex-direction:column;gap:10px"><input class="in" id="fVeh" placeholder="Vehicle no. e.g. TN 39 AX 4471" autocomplete="off"><input class="in" id="fEwb" inputmode="numeric" placeholder="E-way bill no. (12 digits)" autocomplete="off"></div>
+      <button class="primary" type="submit">Save arrival</button></form>`, () => {
+      const form = $('#frm'); bindPhoto(); bindFarmerPicker(form);
+      $('#moreBtn').onclick = () => { $('#more').hidden = false; $('#moreBtn').hidden = true; };
+      $('#fKg').addEventListener('input', e => { const k = num(e.target.value); $('#kgHint').innerHTML = k ? `Should give about <b>${kgFull(k * DRY_RATIO)}</b> dry` : 'Dries to about 12.5% of wet weight'; });
+      form.onsubmit = ev => { ev.preventDefault(); const supId = curSup(form), k = num($('#fKg').value);
+        const fid = resolveFarmer(form, supId); if (!fid) return err(form, 'Pick a farmer, or type the new farmer’s name.');
+        if (!k) return err(form, 'Enter the wet weight in kg.');
+        commit({ type: 'arrival', supplier: supId, farmerId: fid, kg: k, vehicle: $('#fVeh').value.trim(), ewb: $('#fEwb').value.trim(), photo: pendingPhoto }, `Saved ${kgFull(k)} from ${farmer(fid).name}`); };
+    });
+  },
+  farmerpay(o = {}) {
+    const s0 = o.sup || (role === 'owner' ? DB.suppliers[0].id : role);
+    openSheet('Pay a farmer', 'Advances before harvest and payments for crop both go here.', `<form id="frm" novalidate>
+      ${supField(s0)}
+      <div class="field"><label for="fFarmer">Farmer</label><select class="in" id="fFarmer">${farmerOptions(s0, o.farmer)}</select>${newFarmerFields}<div class="hint" id="balHint"></div></div>
+      <div class="field"><label for="fAmt">Amount</label><div class="unit pre"><em>₹</em><input class="in big" id="fAmt" inputmode="numeric" placeholder="0" autocomplete="off" autofocus></div></div>
+      <div class="field"><span class="lbl">This is</span><div class="seg"><label><input type="radio" name="kind" value="payment" checked><span>Payment for crop</span></label><label><input type="radio" name="kind" value="advance"><span>Advance</span></label></div></div>
+      ${photoField('Photo of receipt or UPI screen', 'Optional')}
+      <button class="primary" type="submit">Save payment</button></form>`, () => {
+      const form = $('#frm'); bindPhoto();
+      const hint = () => { const v = $('#fFarmer').value; if (v === '__new') return $('#balHint').textContent = ''; const s = farmerStats(v); $('#balHint').innerHTML = `Supplied <b>${kgFull(s.kg)}</b> worth <b>${inr(s.value)}</b> · ` + (s.bal > 0 ? `still to pay <b>${inr(s.bal)}</b>` : s.bal < 0 ? `advance open <b>${inr(-s.bal)}</b>` : 'settled'); };
+      bindFarmerPicker(form, hint);
+      form.onsubmit = ev => { ev.preventDefault(); const supId = curSup(form), a = num($('#fAmt').value);
+        const fid = resolveFarmer(form, supId); if (!fid) return err(form, 'Pick a farmer, or type the new farmer’s name.');
+        if (!a) return err(form, 'Enter the amount paid.');
+        const kind = form.querySelector('[name=kind]:checked').value;
+        commit({ type: 'farmerpay', supplier: supId, farmerId: fid, amount: a, kind, photo: pendingPhoto }, `${kind === 'advance' ? 'Advance' : 'Payment'} of ${inr(a)} to ${farmer(fid).name} saved`); };
+    });
+  },
+  spend() {
+    openSheet('Expense', 'No bill? Just type what it was for. A photo is a bonus.', `<form id="frm" novalidate>
+      ${supField()}
+      <div class="field"><label for="fAmt">Amount</label><div class="unit pre"><em>₹</em><input class="in big" id="fAmt" inputmode="numeric" placeholder="0" autocomplete="off" autofocus></div></div>
+      <div class="field"><span class="lbl">For</span><div class="seg">${CATS.map((c, i) => `<label><input type="radio" name="cat" value="${c}" ${i === 0 ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div></div>
+      <div class="field"><label for="fNote">Note <span class="opt">(optional)</span></label><input class="in" id="fNote" placeholder="e.g. 18 people, half day" autocomplete="off"></div>
+      ${photoField('Photo of bill or invoice', 'Optional')}
+      <button class="primary" type="submit">Save expense</button></form>`, () => {
+      const form = $('#frm'); bindPhoto();
+      form.onsubmit = ev => { ev.preventDefault(); const a = num($('#fAmt').value); if (!a) return err(form, 'Enter the amount spent.');
+        const cat = form.querySelector('[name=cat]:checked').value;
+        commit({ type: 'spend', supplier: curSup(form), amount: a, cat, note: $('#fNote').value.trim(), photo: pendingPhoto }, `${cat} ${inr(a)} saved`); };
+    });
+  },
+  dry() {
+    openSheet('Dry batch', 'Weigh what comes off the drying floor after chopping.', `<form id="frm" novalidate>
+      ${supField()}
+      <div class="field"><label for="fKg">Dry weight</label><div class="unit"><input class="in big" id="fKg" inputmode="decimal" placeholder="0" autocomplete="off" autofocus><em>kg</em></div><div class="hint" id="dryHint"></div></div>
+      <div class="field"><label for="fNote">Note <span class="opt">(optional)</span></label><input class="in" id="fNote" placeholder="e.g. Batch from Mon – Tue" autocomplete="off"></div>
+      <button class="primary" type="submit">Save dry batch</button></form>`, () => {
+      const form = $('#frm');
+      const hint = () => { const t = totals(DB.entries.filter(e => e.supplier === curSup(form))); $('#dryHint').innerHTML = `About <b>${kgFull(t.drying)}</b> still drying in this yard (est.)`; };
+      form.querySelectorAll('[name=sup]').forEach(r => r.addEventListener('change', hint)); hint();
+      form.onsubmit = ev => { ev.preventDefault(); const k = num($('#fKg').value); if (!k) return err(form, 'Enter the dry weight in kg.');
+        commit({ type: 'dry', supplier: curSup(form), kg: k, note: $('#fNote').value.trim() }, `Dry batch ${kgFull(k)} saved`); };
+    });
+  },
+  fund(o = {}) {
+    openSheet('Money sent to a yard', 'Matches the transfer in your books, so spending can be checked against it.', `<form id="frm" novalidate>
+      ${supField(o.sup)}
+      <div class="field"><label for="fAmt">Amount</label><div class="unit pre"><em>₹</em><input class="in big" id="fAmt" inputmode="numeric" placeholder="0" autocomplete="off" autofocus></div><div class="hint" id="lakhHint">Type in rupees, e.g. 1000000 for 10 lakh</div></div>
+      <div class="field"><span class="lbl">Sent by</span><div class="seg">${['NEFT', 'UPI', 'Cash', 'Cheque'].map((m, i) => `<label><input type="radio" name="mode" value="${m}" ${i === 0 ? 'checked' : ''}><span>${m}</span></label>`).join('')}</div></div>
+      <div class="field"><label for="fRef">Reference <span class="opt">(optional)</span></label><input class="in" id="fRef" placeholder="UTR no. or purpose" autocomplete="off"></div>
+      <button class="primary" type="submit">Save transfer</button></form>`, () => {
+      const form = $('#frm');
+      $('#fAmt').addEventListener('input', e => { const a = num(e.target.value); $('#lakhHint').innerHTML = a ? `<b>${inr(a)}</b> · ${inrC(a)}` : 'Type in rupees, e.g. 1000000 for 10 lakh'; });
+      form.onsubmit = ev => { ev.preventDefault(); const a = num($('#fAmt').value); if (!a) return err(form, 'Enter the amount sent.');
+        const supId = curSup(form);
+        commit({ type: 'fund', supplier: supId, amount: a, mode: form.querySelector('[name=mode]:checked').value, ref: $('#fRef').value.trim() }, `${inrC(a)} to ${sup(supId).short} saved`); };
+    });
+  },
+  farmer() {
+    openSheet('Add a farmer', 'Rate is what the yard pays per kg of wet material.', `<form id="frm" novalidate>
+      ${supField()}
+      <div class="field"><label for="nfName2">Name</label><input class="in" id="nfName2" autocomplete="off" autofocus></div>
+      <div class="field"><label for="nfVillage2">Village</label><input class="in" id="nfVillage2" autocomplete="off"></div>
+      <div class="field"><label for="nfRate2">Rate per kg (wet)</label><div class="unit pre"><em>₹</em><input class="in" id="nfRate2" inputmode="decimal" placeholder="25"></div></div>
+      <button class="primary" type="submit">Add farmer</button></form>`, () => {
+      const form = $('#frm');
+      form.onsubmit = ev => { ev.preventDefault(); const name = $('#nfName2').value.trim(); if (!name) return err(form, 'Enter the farmer’s name.');
+        DB.farmers.push({ id: 'f' + uid(), name, village: $('#nfVillage2').value.trim() || '—', supplier: curSup(form), rate: num($('#nfRate2').value) || 25 });
+        const ok = persist(); closeSheet(); view = 'farmers'; render(); toast(ok ? name + ' added' : name + ' added · not kept after reload'); };
+    });
+  }
+};
+
+function farmerSheet(fid) {
+  const s = farmerStats(fid);
+  const es = s.es.slice().sort((a, b) => b.ts - a.ts);
+  openSheet(esc(s.f.name), `${esc(s.f.village)} · supplies ${esc(sup(s.f.supplier).name)} · ₹${s.f.rate}/kg wet`, `
+    <div class="fstats">
+      <div class="tile"><div class="k">Crop supplied</div><div class="v">${kg(s.kg)}</div><div class="s">${s.trips} loads · worth ${inrC(s.value)}</div></div>
+      <div class="tile"><div class="k">Paid so far</div><div class="v">${inrC(s.adv + s.pay)}</div><div class="s">${inrC(s.adv)} advance + ${inrC(s.pay)} crop</div></div>
+    </div>
+    <div class="tile" style="margin-bottom:14px;${s.bal > 50 ? 'background:var(--dry-soft);border-color:transparent' : s.bal < -50 ? 'background:var(--wet-soft);border-color:transparent' : ''}">
+      <div class="k">${s.bal > 50 ? 'Still to pay this farmer' : s.bal < -50 ? 'Advance not yet covered by crop' : 'Account'}</div>
+      <div class="v" style="font-size:24px">${Math.abs(s.bal) > 50 ? inr(Math.abs(s.bal)) : 'Settled'}</div>
+      <div class="s">Crop value − advance − payments</div>
+    </div>
+    <div class="btns" style="margin-bottom:16px"><button class="primary" data-act="form" data-form="farmerpay" data-farmer="${fid}" data-sup="${s.f.supplier}">Pay farmer</button><button class="secondary" data-act="form" data-form="arrival" data-farmer="${fid}" data-sup="${s.f.supplier}">Log arrival</button></div>
+    <h3 style="margin-bottom:6px">History</h3>
+    <div class="card" style="padding:4px 14px">${grouped(es)}</div>`);
+}
+
+function settingsSheet(confirm) {
+  openSheet('Data on this device', 'Entries are saved in this browser only. A shared online version is the next step.', confirm ? `
+    <p style="margin:0 0 14px"><b>Remove every entry and farmer?</b> The two yards stay. This cannot be undone.</p>
+    <div class="btns"><button class="secondary" data-act="settings">Keep data</button><button class="primary" style="background:var(--warn)" data-act="wipe">Remove all</button></div>` : `
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button class="secondary" data-act="wipeask">Start fresh with an empty season</button>
+      <button class="secondary" data-act="reseed">Reload the example season</button>
+    </div>`);
+}
+
+let toastT;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+
+/* ---------- events ---------- */
+document.addEventListener('click', ev => {
+  const a = ev.target.closest('[data-act]'); if (!a) return;
+  const act = a.dataset.act;
+  if (act === 'go') { view = a.dataset.view; if (a.dataset.filter) arrFilter = a.dataset.filter; savePref(); render(); window.scrollTo(0, 0); }
+  else if (act === 'add') FORMS.menu();
+  else if (act === 'form') FORMS[a.dataset.form]({ sup: a.dataset.sup, farmer: a.dataset.farmer });
+  else if (act === 'close') { if (ev.target === a || a.classList.contains('close')) closeSheet(); }
+  else if (act === 'farmer') { if (ev.target.closest('[data-act="photo"]')) return; farmerSheet(a.dataset.id); }
+  else if (act === 'photo') { ev.stopPropagation(); const e = DB.entries.find(x => x.id === a.dataset.id); if (!e) return; $('#lbImg').src = photoSrc(e); $('#lbCap').textContent = (e.photo === 'sample' ? 'Sample image · ' : '') + dayLabel(dkey(e.ts)) + ' ' + hm(e.ts) + ' · tap to close'; $('#lb').hidden = false; }
+  else if (act === 'closelb') $('#lb').hidden = true;
+  else if (act === 'afilter') { arrFilter = a.dataset.f; render(); }
+  else if (act === 'scat') { spendCat = a.dataset.c; render(); }
+  else if (act === 'settings') settingsSheet(false);
+  else if (act === 'wipeask') settingsSheet(true);
+  else if (act === 'wipe') { DB = { suppliers: DB.suppliers, farmers: [], entries: [], sample: false }; persist(); closeSheet(); render(); toast('Empty season ready'); }
+  else if (act === 'reseed') { DB = seed(); persist(); closeSheet(); render(); toast('Example season loaded'); }
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') { if (!$('#lb').hidden) $('#lb').hidden = true; else if (!$('#sheet').hidden) closeSheet(); }
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('[role=button][data-act]')) { ev.preventDefault(); ev.target.click(); }
+});
+$('#roleSel').addEventListener('change', e => { role = e.target.value; spendCat = 'All'; savePref(); render(); });
+
+load(); render();
+})();
+</script>
