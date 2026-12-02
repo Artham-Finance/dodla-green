@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -60,6 +61,14 @@ export default function SignIn() {
               {kind === 'supplier' ? 'You stay signed in on this phone. Forgot your password? Contact Dodla.' : 'Dodla staff accounts are created by your Admin.'}
             </Text>
           </View>
+          {kind === 'supplier' ? (
+            <Link href="/register" asChild>
+              <Pressable accessibilityRole="link" style={[styles.btn, { borderWidth: 1.5, borderColor: c.accent }]}>
+                <Text style={[styles.btnText, { color: c.accent }]}>New master supplier? Register here</Text>
+              </Pressable>
+            </Link>
+          ) : null}
+          <Text style={{ color: c.muted, textAlign: 'center', fontSize: 13 }}>Farmers are registered by their master supplier. They do not need to sign in.</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

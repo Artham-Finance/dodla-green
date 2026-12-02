@@ -25,8 +25,8 @@ dodla-green/
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1. Foundation | Backend: migrations, staff + supplier sign-in, sessions, `/me`, seed Admin, tests on real PostgreSQL. App: sign-in for both sides, session kept in the Keychain, signed-in Home / Account, supplier status screens (Pending, Suspended, Rejected). CI for both. | **Done (this branch)** |
-| 2. Suppliers and staff admin | Supplier registration and Dodla approval (approve, reject, suspend, reactivate, history). Admin: staff users, roles, password resets; masters (materials, categories, bank accounts). | Next |
+| 1. Foundation | Backend: migrations, staff + supplier sign-in, sessions, `/me`, seed Admin, tests on real PostgreSQL. App: sign-in for both sides, session kept in the Keychain, signed-in Home / Account, supplier status screens (Pending, Suspended, Rejected). CI for both. | **Done** |
+| 2. Suppliers and staff admin | Supplier registration with KYC photos (camera or gallery) and Dodla approval (approve, reject, suspend, reactivate, history with notes). Register-by-Dodla. Admin: staff users, roles, deactivate, password resets; master lists (materials, categories, bank accounts). | **Done** |
 | 3. Supplier app | Farmers (mobile-keyed, Aadhaar masked and unique), funds from Dodla, farmer advances (limited to funds in hand), items bought, pay farmer with automatic split, cash repayments, own expenses, invoices to Dodla, ledger and statements. English + Tamil. | |
 | 4. Staff app + web on the API | Overview, funds position, needs-attention, approvals, invoice acceptance (reduced value), reports. Point the web app at the same API so desktop and phone share data. | |
 | 5. Production | Upgrade the box (nano → small, for PostgreSQL + API), nginx `/api` proxy, deploy job for the API (migrate, seed Admin, restart, smoke test), EAS builds for the stores, OTA updates. | |

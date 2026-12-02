@@ -1,15 +1,23 @@
 import { NativeTabs } from 'expo-router/native-tabs';
+import { useSession } from '@/ctx';
 import { usePalette } from '@/lib/use-palette';
 
-// Signed-in area. Phase 1 has Home and Account; the supplier Ledger and the
-// staff Funds / Reports tabs arrive with their APIs (see docs/mobile-backend-plan.md).
+// Signed-in tabs. Staff get a Suppliers tab; suppliers do not. The kind never
+// changes during a session, so the tab set is fixed from the first render
+// (changing `hidden` later would remount the navigator).
 export default function AppTabs() {
   const c = usePalette();
+  const { me } = useSession();
+  const staff = me?.kind === 'staff';
   return (
     <NativeTabs backgroundColor={c.card} indicatorColor={c.accentSoft} labelStyle={{ selected: { color: c.accent } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="suppliers" hidden={!staff}>
+        <NativeTabs.Trigger.Label>Suppliers</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="person.2.fill" md="groups" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="account">
         <NativeTabs.Trigger.Label>Account</NativeTabs.Trigger.Label>

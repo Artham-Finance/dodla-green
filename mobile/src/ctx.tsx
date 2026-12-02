@@ -8,6 +8,8 @@ interface Session {
   isLoading: boolean;
   signIn(kind: Kind, login: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Sign in with a token the server just issued (e.g. after registration). */
+  adopt(token: string): Promise<void>;
   refresh(): Promise<void>;
 }
 
@@ -64,6 +66,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       if (t) api('/auth/logout', { method: 'POST', token: t }).catch(() => {});
     },
     async refresh() { if (token) await load(token); },
+    async adopt(t) { await tokenStore.set(t); await load(t); },
   }), [token, me, isLoading, load, forget]);
 
   return <SessionContext value={value}>{children}</SessionContext>;
