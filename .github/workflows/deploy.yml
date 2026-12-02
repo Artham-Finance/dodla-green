@@ -44,13 +44,15 @@ jobs:
           printf 'Host prod\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  ConnectTimeout 20\n' "$HOST" > ~/.ssh/config
 
       - name: Stage the release
-        # Only what the browser needs is shipped: the built pages and images,
+        # Only what the browser needs is shipped: the app page and its logo,
         # plus version.json so the smoke test can ask which commit is serving.
-        # Sources, notes and dev tooling never leave the repository.
+        # The older prototypes in the repo (Dodla-Green.html, the v1 file,
+        # harvest-khata.html) carry demo data and are build inputs only;
+        # sources, notes and dev tooling never leave the repository either.
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/release"
-          cp ./*.html ./*.jpg "$RUNNER_TEMP/release/"
+          cp dodla-farm-connect.html dodla-logo.jpg "$RUNNER_TEMP/release/"
           printf '{"commit":"%s","deployedAt":"%s"}\n' \
             "$DEPLOY_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RUNNER_TEMP/release/version.json"
           ls -la "$RUNNER_TEMP/release"
@@ -121,6 +123,9 @@ jobs:
             check "$B/HANDOFF.md"               404
             check "$B/src/build.js"             404
             check "$B/.git/config"              404
+            check "$B/Dodla-Green.html"         404
+            check "$B/harvest-khata.html"       404
+            check "$B/dodla-green-v1-direct-farmer.html" 404
             # to a file, not a pipe: grep -q stops at the first match and curl's
             # SIGPIPE would fail the step under pipefail.
             curl -s -m 15 -o "$RUNNER_TEMP/index.html" "$B/"

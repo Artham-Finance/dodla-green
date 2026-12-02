@@ -110,156 +110,24 @@ async function pwOk(u, pw) {
   return u.pw != null && u.pw === pw;
 }
 
-/* ---------------- sample data ---------------- */
-function seed() {
-  let s = 52021;
-  const r = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const ri = (a, b) => Math.floor(a + r() * (b - a + 1));
-  const pick = a => a[ri(0, a.length - 1)];
-  const now = Date.now(), at = (k, h = 11) => Math.min(now - 6e5, parse(k).getTime() + h * 36e5 + ri(0, 50) * 6e4);
-  const utr = () => 'N' + ri(1e8, 9e8) + ri(100, 999);
-  const ewbNo = () => String(ri(1000, 9999)) + String(ri(1000, 9999)) + String(ri(1000, 9999));
-  const cats = [['land', 'Land preparation and ploughing'], ['plant', 'Planting and sowing expenses'], ['seed', 'Seeds and seedlings'], ['labour', 'Labour charges'], ['fert', 'Fertilizer expenses'], ['pest', 'Pesticides and crop protection'], ['irr', 'Irrigation and water charges'], ['harv', 'Harvesting expenses'], ['trans', 'Transportation and loading'], ['equip', 'Equipment and machinery rental'], ['other', 'Other expenses']].map(([id, en]) => ({ id, en, active: true }));
-  const scats = SCATS0.map(([id, en]) => ({ id, en, active: true }));
-  const materials = MATS0.map(m => ({ ...m }));
-  const S0 = [
-    ['s1', 'Sri Murugan Traders', 'Sri Murugan Traders', 'K. Murugesan', '90000 30001', '12, Market Road, Dharapuram', 'Tiruppur', 'Tamil Nadu', '33ABCPM4821K1Z5', 'ABCPM4821K', 'Indian Bank', 'IDIB000D021', 'Active', 'TN 39'],
-    ['s2', 'Lakshmi Agro Traders', 'Lakshmi Agro', 'S. Lakshmanan', '90000 30002', '4/118, Bus Stand Road, Kangeyam', 'Tiruppur', 'Tamil Nadu', '33AAKFL2290M1ZQ', 'AAKFL2290M', 'Canara Bank', 'CNRB0001184', 'Active', 'TN 42'],
-    ['s3', 'Godavari Turmeric Company', 'Godavari Turmeric Co.', 'P. Srinivas Rao', '90000 30003', 'Plot 7, Market Yard, Armoor', 'Nizamabad', 'Telangana', '36AAGFG7311R1Z2', 'AAGFG7311R', 'State Bank of India', 'SBIN0020417', 'Active', 'TS 16'],
-    ['s4', 'Duggirala Agro Traders', 'Duggirala Agro', 'V. Ramakrishna', '90000 30004', 'Main Road, Duggirala', 'Guntur', 'Andhra Pradesh', '37ABHPV5521C1Z9', 'ABHPV5521C', 'Union Bank of India', 'UBIN0815268', 'Pending', 'AP 07'],
-    ['s5', 'Erode Spice Collective', 'Erode Spice Collective', 'R. Senthil', '90000 30005', '88, Perundurai Road, Erode', 'Erode', 'Tamil Nadu', '', 'AQRPS8813L', 'Indian Overseas Bank', 'IOBA0001942', 'Suspended', 'TN 33']
-  ];
-  const suppliers = S0.map(([id, name, trade, contact, mobile, address, district, state, gstin, pan, bank, ifsc, status, veh], i) => {
-    const reg = addDays(TODAY, id === 's4' ? -2 : -ri(200, 420)), regAt = at(reg, 10);
-    const hist = [{ status: 'Submitted', by: contact, at: regAt, note: 'Registered in the app' }];
-    if (status !== 'Pending') hist.push({ status: 'Approved', by: 'Priya S.', at: regAt + ri(1, 3) * DAY, note: 'GSTIN, PAN and bank proof checked' });
-    if (status === 'Suspended') hist.push({ status: 'Suspended', by: 'Anand R.', at: now - 18 * DAY, note: 'GST registration lapsed. Supplies on hold until the renewed certificate is shared.' });
-    return { id, code: 'MS-' + (101 + i), name, trade, contact, mobile, address, district, state, gstin, pan, veh,
-      bank: { name: bank, acct: '••••' + ri(1000, 9999), ifsc, holder: name, proof: 'sample' },
-      kyc: [gstin ? { type: 'GST certificate', photo: 'sample' } : null, { type: 'PAN card', photo: 'sample' }, { type: 'Cancelled cheque', photo: 'sample' }].filter(Boolean),
-      status, hist, joined: reg, selfReg: true, login: ['murugan.traders', 'lakshmi.agro', 'godavari.tc', 'duggirala.agro', 'erode.spice'][i], pw: null };
-  });
-  const FN = {
-    s1: [['Selvi K.', 'Avinashi'], ['Thangaraj M.', 'Dharapuram'], ['Murugan S.', 'Palladam'], ['Arumugam P.', 'Udumalpet'], ['Kavitha R.', 'Mulanur'], ['Palanisamy V.', 'Kundadam'], ['Saraswathi N.', 'Ponnapuram'], ['Ganesan T.', 'Alangiyam']],
-    s2: [['Anitha R.', 'Kangeyam'], ['Velusamy K.', 'Vellakoil'], ['Malar S.', 'Nathakadaiyur'], ['Subramani P.', 'Muthur'], ['Chitra M.', 'Sivanmalai'], ['Rajendran A.', 'Padiyur']],
-    s3: [['Ramesh Reddy', 'Armoor'], ['Lakshmi Devi', 'Balkonda'], ['Suresh Yadav', 'Morthad'], ['Narsimha Goud', 'Kammarpally'], ['Padma Rani', 'Velpur'], ['Raju Naik', 'Jakranpally'], ['Srinivas Rao', 'Mendora'], ['Anjali Bai', 'Bheemgal'], ['Venkat Reddy', 'Yergatla']],
-    s5: [['Kumar S.', 'Perundurai'], ['Devi P.', 'Chennimalai'], ['Muthu K.', 'Kodumudi']]
-  };
-  const RATIO = { s1: [2.0, 2.4, 2.8, 3.1], s2: [0.55, 0.75, 0.95, 1.15], s3: [0.8, 1.0, 1.3, 1.6], s5: [0.9, 1.1, 1.3] };
-  const FUND_K = { s1: 1.12, s2: 1.6, s3: 1.3, s5: 1.05 };
-  const BANKS = { 'Tamil Nadu': ['Indian Bank', 'Indian Overseas Bank', 'Canara Bank', 'Tamil Nadu Grama Bank'], Telangana: ['State Bank of India', 'Telangana Grameena Bank', 'Union Bank of India'] };
-  const D = { suppliers, farmers: [], cats, scats, materials, funds: [], adjs: [], fadv: [], fexp: [], fsup: [], fpay: [], frep: [], srep: [], sexp: [], invoices: [], plans: [],
-    users: [ADMIN0()],
-    bankAccts: ['HDFC Current ••••7781', 'ICICI Current ••••2203'], seq: { inv: 100, fm: 2000, ms: 105 }, sample: true, mig1201: true, mig1202: true };
-  let fc = 0;
-  for (const sp of suppliers) for (const [name, village] of FN[sp.id] || []) {
-    const digits = String(ri(2, 9)) + String(ri(100, 999)) + String(ri(10000000, 99999999));
-    const crop = sp.id === 's3' ? 'fresh' : pick(['fresh', 'fresh', 'dried']);
-    const f = { id: 'f' + (++fc), supId: sp.id, code: 'FM-' + (2000 + fc), name, aadLast4: digits.slice(-4), aadKey: aadKey(digits), aadName: name, passName: name, nameCheck: 'match',
-      mobile: '9' + ri(1000, 9999) + ' ' + ri(10000, 99999), village, address: 'Door ' + ri(1, 120) + ', ' + village, district: sp.district, state: sp.state, crop, acres: ri(15, 60) / 10,
-      bank: { name: pick(BANKS[sp.state] || BANKS['Tamil Nadu']), acct: '••••' + ri(1000, 9999), ifsc: 'XXXX0' + ri(100000, 999999), holder: name },
-      docs: { aadhaar: 'sample', passbook: 'sample' }, joined: addDays(TODAY, sp.id === 's5' ? -ri(330, 380) : -ri(175, 260)), active: true, by: sp.contact };
-    if (name === 'Padma Rani') { f.passName = 'B. Padmavathi'; f.nameCheck = 'mismatch'; f.nameAck = { by: sp.contact, at: at(f.joined), note: 'Padma Rani is her name at home; passbook is in her registered name Padmavathi. Confirmed with the village VAO.' }; }
-    D.farmers.push(f); D.seq.fm = 2000 + fc;
-  }
-  D.farmers.find(f => f.name === 'Chitra M.').active = false;
-  const S2 = id => suppliers.find(x => x.id === id);
-  // farmer advances, expenses, supplies and extra payments
-  for (const f of D.farmers) {
-    const sp = S2(f.supId), m = materials.find(x => x.id === f.crop), old = f.supId === 's5', base = old ? -330 : -165;
-    const advs = [];
-    if (f.name === 'Ramesh Reddy') advs.push({ date: addDays(TODAY, -150), amount: 100000 });
-    else { const n = ri(1, 2); for (let i = 0; i < n; i++) advs.push({ date: addDays(TODAY, base + ri(0, 20) + i * ri(40, 60)), amount: ri(6, 20) * 5000 }); }
-    let advTotal = 0;
-    for (const a of advs) {
-      const adv = { id: uid(), supId: f.supId, farmerId: f.id, date: a.date, amount: a.amount, mode: pick(['Bank transfer', 'Bank transfer', 'UPI', 'Cheque']), utr: utr(), purpose: pick(PURPOSES.slice(0, 5)), season: 'Turmeric 2026-27', remarks: '', proof: r() > .4 ? 'sample' : null, ts: at(a.date), by: sp.contact };
-      D.fadv.push(adv); advTotal += a.amount;
-      // farmer expenses collected by the supplier, against this advance
-      let left = a.amount * (.55 + r() * .3), d = a.date;
-      for (const c of ['land', 'seed', 'plant', 'fert', 'labour', 'irr', 'pest', 'harv']) {
-        if (left < 2500 || r() < .3) continue;
-        d = addDays(d, ri(5, 16)); if (d > TODAY) break;
-        const amt = Math.min(Math.round(left), ri(5, 32) * 500); left -= amt;
-        const age = daysBetween(d, TODAY), t0 = at(d, 18);
-        let st = age > 20 ? (r() < .88 ? 'Verified' : r() < .5 ? 'Rejected' : 'Clarification needed') : age > 6 ? pick(['Verified', 'Verified', 'Reported', 'Clarification needed']) : 'Reported';
-        if (old && st !== 'Rejected') st = 'Verified';
-        const hist = [{ status: 'Reported', by: sp.contact, at: t0 }]; let note = '';
-        if (st === 'Verified') hist.push({ status: 'Verified', by: pick(['Priya S.', 'Meena V.']), at: Math.min(now - 6e5, t0 + ri(1, 4) * DAY) });
-        if (st === 'Rejected') { note = 'Bill is from last season. Not part of this crop.'; hist.push({ status: 'Rejected', by: 'Priya S.', at: t0 + 2 * DAY, note }); }
-        if (st === 'Clarification needed') { note = pick(['Bill photo is not readable. Please upload again.', 'How many labourers and for how many days?', 'Please attach the fertilizer bill.']); hist.push({ status: 'Clarification needed', by: 'Meena V.', at: Math.min(now - 6e5, t0 + DAY), note }); }
-        D.fexp.push({ id: uid(), supId: f.supId, farmerId: f.id, cat: c, amount: amt, date: d, remarks: c === 'labour' ? ri(6, 14) + ' people, ' + ri(1, 3) + ' days' : '', photo: r() > .35 ? 'sample' : null, status: st, note, hist, ts: t0 });
-      }
-    }
-    // a recent harvest-time expense, not yet verified
-    if (!old && r() < .45) { const d = addDays(TODAY, -ri(0, 9)), t0 = at(d, 18), cl = daysBetween(d, TODAY) > 5 && r() < .35; D.fexp.push({ id: uid(), supId: f.supId, farmerId: f.id, cat: pick(['harv', 'labour', 'trans']), amount: ri(6, 24) * 500, date: d, remarks: 'Harvest crew ' + ri(8, 16) + ' people', photo: r() > .3 ? 'sample' : null, status: cl ? 'Clarification needed' : 'Reported', note: cl ? 'How many days did the crew work?' : '', hist: [{ status: 'Reported', by: sp.contact, at: t0 }].concat(cl ? [{ status: 'Clarification needed', by: 'Meena V.', at: Math.min(now - 6e5, t0 + DAY), note: 'How many days did the crew work?' }] : []), ts: t0 }); }
-    // supplies of raw material to the master supplier
-    let target = f.name === 'Ramesh Reddy' ? 120000 : advTotal * pick(RATIO[f.supId]);
-    const n = f.name === 'Ramesh Reddy' ? 1 : ri(1, 3), dates = Array.from({ length: n }, () => addDays(TODAY, old ? -ri(200, 260) : -ri(3, 105))).sort();
-    for (let i = 0; i < n; i++) {
-      const rate = f.name === 'Ramesh Reddy' ? 30 : ri(m.rate[0], m.rate[1]), kg = f.name === 'Ramesh Reddy' ? 4000 : Math.max(200, Math.round(target / n / rate / 10) * 10), value = kg * rate, d = f.name === 'Ramesh Reddy' ? addDays(TODAY, -20) : dates[i];
-      D.fsup.push({ id: uid(), supId: f.supId, farmerId: f.id, date: d, material: m.id, qty: kg, unit: 'kg', kg, rate, taxable: value, value, ewb: value >= 50000 ? ewbNo() : '', ewbDate: value >= 50000 ? d : '', vehicle: sp.veh + ' ' + 'ABCDEFGHKM'[ri(0, 9)] + 'XYZ'[ri(0, 2)] + ' ' + ri(1000, 9899), consignor: f.name + ', ' + f.village, consignee: sp.name, gstin: '', docNo: 'FB-' + ri(100, 999), doc: 'sample', ocr: r() > .3, remarks: '', ts: at(d, 9), by: sp.contact });
-    }
-  }
-  // extra amounts payable to farmers: most are settled a few days after the supply
-  for (const f of D.farmers) {
-    if (f.name === 'Ramesh Reddy') continue;
-    const lg = fledOf(D, f.id); if (lg.payable <= 0 || r() < .35) continue;
-    const last = D.fsup.filter(x => x.farmerId === f.id).map(x => x.date).sort().pop(), d = addDays(last, ri(2, 8));
-    if (d > TODAY) continue;
-    D.fpay.push({ id: uid(), supId: f.supId, farmerId: f.id, date: d, amount: lg.payable, mode: 'Bank transfer', utr: utr(), remarks: 'Balance for items supplied', ts: at(d, 15), by: S2(f.supId).contact });
-  }
-  // master suppliers' own operating expenses
-  for (const sp of suppliers.filter(x => x.status !== 'Pending')) {
-    const old = sp.id === 's5', AMT = { jcb: [4, 15, 1000], lorry: [4, 18, 1000], labour: [5, 18, 1000], trans: [2, 8, 1000], misc: [2, 9, 500] };
-    for (let d = old ? 300 : 150; d >= (old ? 200 : 0); d -= ri(7, 14)) {
-      const day = addDays(TODAY, -d), c = pick(Object.keys(AMT)), [a, b, u] = AMT[c], amt = ri(a, b) * u, t0 = at(day, 17), age = d;
-      let st = age > 15 ? (r() < .9 ? 'Approved' : r() < .5 ? 'Rejected' : 'Clarification needed') : age > 4 ? pick(['Approved', 'Submitted', 'Clarification needed']) : 'Submitted';
-      if (old && st !== 'Rejected') st = 'Approved';
-      const hist = [{ status: 'Submitted', by: sp.contact, at: t0 }]; let note = '';
-      if (st === 'Approved') hist.push({ status: 'Approved', by: 'Priya S.', at: Math.min(now - 6e5, t0 + ri(1, 3) * DAY) });
-      if (st === 'Rejected') { note = 'Personal vehicle fuel cannot be claimed.'; hist.push({ status: 'Rejected', by: 'Priya S.', at: t0 + 2 * DAY, note }); }
-      if (st === 'Clarification needed') { note = pick(['Please attach the lorry receipt.', 'Which lot was this loading charge for?']); hist.push({ status: 'Clarification needed', by: 'Meena V.', at: Math.min(now - 6e5, t0 + DAY), note }); }
-      D.sexp.push({ id: uid(), supId: sp.id, cat: c, amount: amt, date: day, remarks: { jcb: 'JCB for digging roots', lorry: 'Lorry hire, farm to yard', labour: 'Loading and drying crew', trans: 'Tempo to Dodla plant', misc: 'Tarpaulin repair' }[c], photo: r() > .3 ? 'sample' : null, status: st, note, hist, ts: t0 });
-    }
-  }
-  // sales invoices to Dodla: each supplier's purchases are sent on in fortnightly lots
-  for (const sp of suppliers.filter(x => x.status !== 'Pending')) {
-    const groups = {};
-    for (const x of D.fsup.filter(y => y.supId === sp.id)) { const k = Math.floor(daysBetween(x.date, TODAY) / 15) + '|' + x.material; (groups[k] = groups[k] || []).push(x); }
-    const pre = { s1: 'SMT', s2: 'LAT', s3: 'GTC', s5: 'ESC' }[sp.id];
-    Object.values(groups).sort((a, b) => a[0].date < b[0].date ? -1 : 1).forEach(g => {
-      const m = materials.find(x => x.id === g[0].material), last = g.map(x => x.date).sort().pop(), d = addDays(last, ri(1, 3)) > TODAY ? last : addDays(last, ri(1, 3));
-      const kg = Math.round(sum(g, 'kg') * .99 / 10) * 10, taxable = Math.round(sum(g, 'value') * (1.06 + r() * .03)), gst = Math.round(taxable * m.gst / 100), total = taxable + gst, age = daysBetween(d, TODAY), t0 = at(d, 12);
-      const inv = { id: uid(), supId: sp.id, invNo: pre + '/26-27/' + (++D.seq.inv), date: d, material: m.id, qty: kg, unit: 'kg', kg, rate: Math.round(taxable / kg * 100) / 100, taxable, gst, total, ewb: ewbNo(), vehicle: sp.veh + ' ' + 'ABCDEFGHKM'[ri(0, 9)] + 'XYZ'[ri(0, 2)] + ' ' + ri(1000, 9899), doc: 'sample', ocr: true, remarks: '', status: 'Submitted', acceptedKg: 0, acceptedValue: 0, note: '', hist: [{ status: 'Submitted', by: sp.contact, at: t0 }], ts: t0 };
-      if (age > 9 || sp.id === 's5') {
-        const moist = r() < .18; inv.status = 'Accepted'; inv.acceptedKg = moist ? Math.round(kg * .97 / 10) * 10 : kg; inv.acceptedValue = moist ? Math.round(total * .97) : total;
-        inv.note = moist ? 'Moisture above 10% on arrival. Accepted weight reduced by 3%.' : 'Weighment matches the invoice';
-        inv.hist.push({ status: 'Accepted', by: 'Priya S.', at: Math.min(now - 6e5, t0 + ri(2, 5) * DAY), note: inv.note + ' · accepted ' + inr(inv.acceptedValue) });
-      } else if (age > 5 && r() < .5) { inv.status = 'Clarification needed'; inv.note = 'E-way bill copy is missing. Please upload it.'; inv.hist.push({ status: 'Clarification needed', by: 'Meena V.', at: Math.min(now - 6e5, t0 + DAY), note: inv.note }); }
-      D.invoices.push(inv);
-    });
-  }
-  // lump-sum funds from Dodla, sized so the three sample suppliers show different settlement positions
-  for (const sp of suppliers.filter(x => x.status !== 'Pending')) {
-    const need = sum(D.fadv.filter(x => x.supId === sp.id), 'amount') + sum(D.sexp.filter(x => x.supId === sp.id), 'amount');
-    const F = Math.ceil(need * FUND_K[sp.id] / 1e5) * 1e5, t1 = Math.round(F * .5 / 1e5) * 1e5, t2 = Math.round(F * .3 / 1e5) * 1e5;
-    const off = sp.id === 's5' ? -170 : 0;
-    [[t1, -178], [t2, -112], [F - t1 - t2, -55]].forEach(([amount, d], i) => { if (amount <= 0) return; const day = addDays(TODAY, d + off); D.funds.push({ id: uid(), supId: sp.id, kind: 'advance', date: day, amount, utr: utr(), acct: D.bankAccts[i % 2], purpose: ['Season opening advance', 'Second tranche for farmer advances', 'Top-up for harvest season'][i], remarks: '', proof: 'sample', ts: at(day, 15), by: 'Ravi K.' }); });
-    if (sp.id === 's5') { const st = settleOf(D, sp.id); if (st.net > 0) { const day = addDays(TODAY, -150); D.funds.push({ id: uid(), supId: sp.id, kind: 'settlement', date: day, amount: st.net, utr: utr(), acct: D.bankAccts[0], purpose: 'Final settlement for accepted supplies', remarks: '', proof: 'sample', ts: at(day, 15), by: 'Ravi K.' }); } }
-  }
-  // monthly supply plans: what each supplier expects to send to Dodla
-  for (const sp of suppliers.filter(x => x.status === 'Active')) {
-    const mats = [...new Set(D.invoices.filter(x => x.supId === sp.id).map(x => x.material))];
-    for (const mid of mats) {
-      const byM = o => sum(D.invoices.filter(x => x.supId === sp.id && x.material === mid && monthOf(x.date) === addMonths(monthOf(TODAY), o)), 'kg');
-      const avg = Math.max(2000, ([-3, -2, -1, 0].reduce((a, o) => a + byM(o), 0)) / 3);
-      for (const o of [-3, -2, -1, 0, 1, 2]) {
-        const act = o <= 0 ? byM(o) : 0, exp = o < 0 ? Math.round(Math.max(act, avg * .5) * (1 + r() * .3) / 500) * 500 : Math.round(avg * (.9 + r() * .4) / 500) * 500;
-        if (exp > 0) D.plans.push({ id: uid(), supId: sp.id, month: addMonths(monthOf(TODAY), o), material: mid, kg: exp, note: '', ts: now });
-      }
-    }
-  }
-  return D;
+/* ---------------- starting data ---------------- */
+// Production starts empty (2 Dec 2026): no sample suppliers, farmers or
+// records, no placeholder bank accounts. Only the master lists the client
+// agreed, and the one Admin account. Everything else is entered in the app.
+const CATS0 = [['land', 'Land preparation and ploughing'], ['plant', 'Planting and sowing expenses'], ['seed', 'Seeds and seedlings'], ['labour', 'Labour charges'], ['fert', 'Fertilizer expenses'], ['pest', 'Pesticides and crop protection'], ['irr', 'Irrigation and water charges'], ['harv', 'Harvesting expenses'], ['trans', 'Transportation and loading'], ['equip', 'Equipment and machinery rental'], ['other', 'Other expenses']].map(([id, en]) => ({ id, en, active: true }));
+function emptyDB() {
+  return { suppliers: [], farmers: [], cats: CATS0.map(c => ({ ...c })), scats: SCATS0.map(([id, en]) => ({ id, en, active: true })), materials: MATS0.map(m => ({ ...m })),
+    funds: [], adjs: [], fadv: [], fexp: [], fsup: [], fpay: [], frep: [], srep: [], sexp: [], invoices: [], plans: [],
+    users: [ADMIN0()], bankAccts: [], seq: { inv: 100, fm: 2000, ms: 100 }, sample: false, mig1201: true, mig1202: true, mig1203: true };
+}
+// browsers that hold the demo build's example data: start them clean once,
+// keeping any staff account the Admin has created since.
+function migrate1203(D) {
+  if (D.mig1203) return D;
+  if (!D.sample) { D.mig1203 = true; return D; }
+  const E = emptyDB(), users = (D.users || []).filter(u => u.pw !== 'dodla@123');
+  if (users.length) E.users = users;
+  return E;
 }
 
 /* ---------------- state ---------------- */
@@ -267,11 +135,11 @@ let DB;
 const S = { lang: 'en', sess: null, mv: 'overview', sv: 'home', sp: null, seg: { money: 'adv', supply: 'farm', acct: 'farmer', review: 'farmer', mom: 'proc', momU: 'kg', fmo: 'disb', supTab: 'fund', mmU: 'kg' }, fq: '', sfq: '', matF: '', byMat: '', byFarm: '', supV: 'month', supPg: null, supBack: '', msF: 'All', supF: '', expF: 'open', invF: 'open', fundSup: '', fpF: 'all', pmF: '' };
 function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) DB = JSON.parse(raw); } catch (e) {}
-  if (!DB || !DB.suppliers) DB = seed();
+  if (!DB || !DB.suppliers) DB = emptyDB();
   if (!DB.frep) DB.frep = []; // farmer cash repayments (added 28 Nov 2026)
   if (!DB.srep) DB.srep = []; // master supplier repayments to Dodla (added 30 Nov 2026)
   migrate1201(DB);
-  migrate1202(DB); persist();
+  migrate1202(DB); DB = migrate1203(DB); persist();
   try { const p = JSON.parse(localStorage.getItem(PREF) || '{}'); S.sess = p.sess || null; S.sessDay = p.sessDay || ''; S.sessDev = p.sessDev || ''; if (p.mv) S.mv = p.mv; if (p.lang && APP_LANGS.includes(p.lang)) S.lang = p.lang; if (p.view) S.view = p.view; } catch (e) {}
   // ?view=phone keeps the Dodla staff app in its phone layout at any window size, ?view=web keeps the web layout, ?view=auto follows the width again
   try { const v = new URLSearchParams(location.search).get('view'); if (['phone', 'web', 'auto'].includes(v)) { S.view = v; savePref(); } } catch (e) {}

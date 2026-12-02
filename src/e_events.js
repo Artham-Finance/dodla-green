@@ -120,9 +120,6 @@ document.addEventListener('click', ev => {
     case 'renCancel': S.renFor = null; render(); break;
     case 'userPwAsk': S.pwFor = id; render(); setTimeout(() => $('#mPw input')?.focus(), 30); break;
     case 'userToggle': { const u = DB.users.find(x => x.id === id); if (u.id === session().u.id) { toast('You cannot deactivate your own account.'); break; } u.active = u.active === false; save(u.name + (u.active ? ' reactivated' : ' deactivated')); break; }
-    case 'reseed': DB = seed(); save('Example data reloaded'); break;
-    case 'wipeask': $('#resetBox').innerHTML = `<b class="small">Remove all master suppliers, farmers and records from this browser?</b><button class="btn bad" data-act="wipe">Yes, remove all</button><button class="btn" data-act="tab" data-v="masters">Keep them</button>`; break;
-    case 'wipe': { const keep = { users: DB.users, cats: DB.cats, scats: DB.scats, materials: DB.materials, bankAccts: DB.bankAccts }; DB = { ...keep, suppliers: [], farmers: [], funds: [], adjs: [], fadv: [], fexp: [], fsup: [], fpay: [], frep: [], srep: [], sexp: [], invoices: [], plans: [], seq: { inv: 100, fm: 2000, ms: 100 }, sample: false }; S.mv = 'suppliers'; save('All records removed.'); break; }
   }
 });
 document.addEventListener('change', ev => {

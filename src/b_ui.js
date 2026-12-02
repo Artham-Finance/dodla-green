@@ -257,4 +257,3 @@ function render() {
   if ($('#payPrev')) payPreview(); // Pay farmer opens with the amount due filled in: show the split straight away
   for (const [id, key] of [['fq', 'fq'], ['sfq', 'sfq']]) { const q = $('#' + id); if (q) q.addEventListener('input', () => { S[key] = q.value; const p = q.selectionStart; render(); const n2 = $('#' + id); n2.focus(); n2.setSelectionRange(p, p); }); }
 }
-const sampleNote = () => DB.sample ? `<div class="sample"><span>Example data</span>4 master suppliers in Tamil Nadu, Telangana and Andhra Pradesh with 26 turmeric farmers, so you can try every flow. An Admin can reset it under Masters.</div>` : '';

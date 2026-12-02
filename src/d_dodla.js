@@ -30,7 +30,7 @@ function attnDw() {
 function settingsDw() {
   openDw(`${dwHead('Settings', 'Admin only')}
   <button class="fcard" data-act="tab" data-v="users"><div class="top2"><div><b style="font-size:16px">${ico('users', 18)} Users</b><div class="small muted">Dodla staff accounts, roles and passwords</div></div><span class="chev">›</span></div></button>
-  <button class="fcard" data-act="tab" data-v="masters"><div class="top2"><div><b style="font-size:16px">${ico('ledger', 18)} Masters</b><div class="small muted">Raw materials, expense categories, Dodla bank accounts, example data</div></div><span class="chev">›</span></div></button>`);
+  <button class="fcard" data-act="tab" data-v="masters"><div class="top2"><div><b style="font-size:16px">${ico('ledger', 18)} Masters</b><div class="small muted">Raw materials, expense categories, Dodla bank accounts</div></div><span class="chev">›</span></div></button>`);
 }
 const REPORT_VIEWS = ['reports', 'suppliers', 'farmers', 'review', 'invoices', 'procurement', 'purchases', 'ledgers'];
 const crumb = () => `<button class="back" data-act="tab" data-v="reports">${ico('back', 18, 2.4)}Reports</button>`;
@@ -41,7 +41,7 @@ function mOverview() {
   const acc = sum(R, x => x.st.accepted), accKg = sum(R, x => x.st.accKg), pend = sum(R, x => x.st.pendVal);
   const owes = R.filter(x => x.st.net >= 1), withS = R.filter(x => x.st.net <= -1), fr = farmRoll(null);
   const cur = monthOf(TODAY), mc = supplyMonth(cur);
-  return `${sampleNote()}
+  return `
   <div class="pagehead"><div><h2>Good ${new Date().getHours() < 12 ? 'morning' : 'afternoon'}, ${esc(me().name.split(' ')[0])}</h2><p>${cb(plural(cnt('Active'), 'active master supplier', 'active master suppliers'), 'data-act="tab" data-v="suppliers" data-ms="Active"')} · ${cb(plural(fr.active, 'farmer', 'farmers') + ' under them', 'data-act="tab" data-v="farmers"')} · ${fd(TODAY)}</p></div>
     ${can('pay') ? '<div class="btnrow"><button class="btn pri" data-act="mform" data-form="fund" data-kind="advance">Send funds to a supplier</button></div>' : ''}</div>
   <div class="kpis">
@@ -431,8 +431,7 @@ function mMasters() {
   return `<div class="pagehead"><div><h2>Masters</h2><p>Lists used across the app. Rename changes the name everywhere, past records included. Turning a category off hides it from new entries; past records keep it.</p></div></div>
   <div class="grid2 even">${list('Raw materials', DB.materials, '')}${list('Master supplier expense categories', DB.scats, 'scats')}</div>
   <div class="grid2 even">
-    <section class="card"><div class="card-h"><h3>Dodla bank accounts</h3></div>${DB.bankAccts.map(a => `<div class="toggle"><span>${esc(a)}</span></div>`).join('')}<form id="mBankAcct" class="btnrow" style="flex-direction:row;margin-top:8px" novalidate><input class="inp" name="acct" placeholder="e.g. SBI Current ••••1234" style="flex:1;min-width:0" aria-label="New bank account"><button class="btn" type="submit">Add</button></form></section></div>
-  <section class="card"><div class="card-h"><h3>Example data</h3></div><p class="small muted" style="margin-top:0">Everything is stored in this browser only.</p><div class="btnrow" id="resetBox"><button class="btn" data-act="reseed">Reload example data</button><button class="btn bad" data-act="wipeask">Remove all records</button></div></section>`;
+    <section class="card"><div class="card-h"><h3>Dodla bank accounts</h3></div>${DB.bankAccts.map(a => `<div class="toggle"><span>${esc(a)}</span></div>`).join('')}<form id="mBankAcct" class="btnrow" style="flex-direction:row;margin-top:8px" novalidate><input class="inp" name="acct" placeholder="e.g. SBI Current ••••1234" style="flex:1;min-width:0" aria-label="New bank account"><button class="btn" type="submit">Add</button></form></section></div>`;
 }
 
 /* ---------- Dodla forms (drawer) ---------- */
