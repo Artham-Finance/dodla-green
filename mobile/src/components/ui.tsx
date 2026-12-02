@@ -112,6 +112,18 @@ export function KV({ k, v }: { k: string; v?: string | null }) {
   );
 }
 
+// One line of a statement written as a sum: "− Items supplied   ₹1,20,000".
+export function SumRow({ k, v, sign, strong, tone }: { k: string; v: number; sign?: string; strong?: boolean; tone?: string }) {
+  const c = usePalette();
+  const val = (v < 0 ? '−₹' : '₹') + Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: Math.abs(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, borderTopWidth: strong ? 1 : 0, borderColor: c.line }}>
+      <Text style={{ color: tone ?? c.ink, fontWeight: strong ? '800' : '500', flexShrink: 1 }}>{sign ? `${sign} ` : ''}{k}</Text>
+      <Text style={{ color: tone ?? c.ink, fontWeight: strong ? '800' : '600' }}>{val}</Text>
+    </View>
+  );
+}
+
 export function Loading() {
   const c = usePalette();
   return <View style={{ padding: 32 }}><ActivityIndicator color={c.accent} /></View>;

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { SessionProvider, useSession } from '@/ctx';
+import { LangProvider } from '@/lib/i18n';
 
 // Keep the splash up until the saved session has been checked, so a signed-in
 // user never sees the sign-in screen flash first.
@@ -13,10 +14,12 @@ export default function Root() {
   const scheme = useColorScheme();
   return (
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <SessionProvider>
-        <SplashController />
-        <RootNavigator />
-      </SessionProvider>
+      <LangProvider>
+        <SessionProvider>
+          <SplashController />
+          <RootNavigator />
+        </SessionProvider>
+      </LangProvider>
     </ThemeProvider>
   );
 }

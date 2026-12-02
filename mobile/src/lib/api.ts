@@ -13,8 +13,10 @@ function apiBase(): string {
 }
 export const API_BASE = apiBase();
 
+// `code` / `params`: the English template and its values, for translation
+// (see lib/i18n.tsx errText).
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public code?: string, public params?: Record<string, string>) { super(message); }
 }
 
 export type Kind = 'staff' | 'supplier';
@@ -44,7 +46,7 @@ export async function upload<T>(path: string, uri: string, token: string): Promi
     throw new ApiError(0, 'Upload failed. Check your internet connection and try again.');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error || 'Upload failed. Please try again.');
+  if (!res.ok) { const d = data as { error?: string; code?: string; params?: Record<string, string> }; throw new ApiError(res.status, d.error || 'Upload failed. Please try again.', d.code, d.params); }
   return data as T;
 }
 
@@ -65,8 +67,9 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const msg = res.status === 429 ? 'Too many attempts. Wait a minute and try again.' : (data as { error?: string }).error;
-    throw new ApiError(res.status, msg || 'Something went wrong. Please try again.');
+    const d = data as { error?: string; code?: string; params?: Record<string, string> };
+    const msg = res.status === 429 ? 'Too many attempts. Wait a minute and try again.' : d.error;
+    throw new ApiError(res.status, msg || 'Something went wrong. Please try again.', res.status === 429 ? undefined : d.code, d.params);
   }
   return data as T;
 }
