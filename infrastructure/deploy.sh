@@ -11,8 +11,8 @@
 #     (the public half of the PROD_SSH_KEY GitHub secret)
 #
 # What it does:
-#   prod — Creates/updates the dodla-prod Lightsail instance (nano_2_1) + static
-#          IP, with nginx + certbot serving the static build from /app/current.
+#   prod — Creates/updates the dodla-prod stack: Lightsail micro (1 GB) + static
+#          IP, PostgreSQL, the API service, nginx + certbot. See docs/operations.md.
 #
 # Application deploys are NOT done here: every push to main is shipped by
 # .github/workflows/deploy.yml.
@@ -88,7 +88,7 @@ deploy_stack() {
 }
 
 deploy_prod() {
-  info "Deploying Production (Lightsail nano_2_1 + static IP + nginx + certbot)"
+  info "Deploying Production (Lightsail micro + static IP + PostgreSQL + API + nginx + certbot)"
 
   deploy_stack "dodla-prod" "$SCRIPT_DIR/prod.yml" "$SCRIPT_DIR/params/prod.json"
 

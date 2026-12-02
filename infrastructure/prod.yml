@@ -1,77 +1,67 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  Dodla Green Production — Lightsail nano_2_1, nginx serving the static build,
-  certbot, static IP. Region: ap-south-1
+  Dodla Green Production — Lightsail micro (1 GB), PostgreSQL 14, Node 22 API
+  (systemd), nginx serving the website and proxying /api, certbot, static IP.
+  Region: ap-south-1
 
-# The app is a static, single-file build (dodla-farm-connect.html and friends):
-# no Node process, no database. The box only needs nginx. Code reaches it from
-# GitHub Actions over rsync (see .github/workflows/deploy.yml), so the server
-# holds no GitHub credentials and never pulls from the repository itself.
+# Code reaches the box from GitHub Actions (.github/workflows/deploy.yml): the
+# website build and the compiled API are copied into /app/releases/<sha>, then
+# /app/current is switched. The box holds no GitHub credentials.
+#
+# Changing the bundle replaces the instance (Lightsail cannot resize). The
+# instance name is a parameter so a replacement can carry a new name; the
+# static IP follows !Ref, so dodla.artham.app keeps its address.
 
 Parameters:
+  InstanceName:
+    Type: String
+    Default: dodla-prod-2
+    Description: Lightsail instance name. Change it when the bundle changes (a resize is a replacement).
+
   AvailabilityZone:
     Type: String
     Default: ap-south-1b
-    Description: Lightsail AZ (must be in ap-south-1)
 
   BundleId:
     Type: String
-    Default: nano_2_1
-    Description: nano_2_1 = 512 MB RAM / 2 vCPU / 20 GB SSD. Ample for nginx serving static files.
+    Default: micro_2_1
+    Description: micro_2_1 = 1 GB RAM / 2 vCPU / 40 GB SSD (same size as added-prod).
 
   SshPublicKey:
     Type: String
-    Description: >
-      Public half of the GitHub Actions deploy key. The private half is the
-      PROD_SSH_KEY secret on Artham-Finance/dodla-green.
+    Description: Public half of the GitHub Actions deploy key (private half = PROD_SSH_KEY secret).
 
   SshPublicKey2:
     Type: String
     Default: ""
-    Description: Optional second SSH public key (e.g. a laptop). The Lightsail default key pair also works.
 
   Domain:
     Type: String
     Default: "dodla.artham.app"
-    Description: Public hostname for the app (A record in GoDaddy → the static IP)
 
   CertbotEmail:
     Type: String
     Default: "admin@artham.app"
-    Description: Contact email for Let's Encrypt / certbot
 
 Resources:
-  # ── Lightsail Instance ─────────────────────────────────────────────────────
   ProdInstance:
     Type: AWS::Lightsail::Instance
     Properties:
-      InstanceName: dodla-prod
+      InstanceName: !Ref InstanceName
       AvailabilityZone: !Ref AvailabilityZone
       BlueprintId: ubuntu_22_04
       BundleId: !Ref BundleId
       # NOTE: no Tags — the deploy IAM user lacks lightsail:TagResource.
       Networking:
         Ports:
-          - FromPort: 22
-            ToPort: 22
-            Protocol: tcp
-            AccessFrom: "0.0.0.0/0"
-          - FromPort: 80
-            ToPort: 80
-            Protocol: tcp
-            AccessFrom: "0.0.0.0/0"
-          - FromPort: 443
-            ToPort: 443
-            Protocol: tcp
-            AccessFrom: "0.0.0.0/0"
+          - { FromPort: 22, ToPort: 22, Protocol: tcp, AccessFrom: "0.0.0.0/0" }
+          - { FromPort: 80, ToPort: 80, Protocol: tcp, AccessFrom: "0.0.0.0/0" }
+          - { FromPort: 443, ToPort: 443, Protocol: tcp, AccessFrom: "0.0.0.0/0" }
       UserData: !Sub |
         #!/bin/bash
-        set -e
+        set -euo pipefail
         exec > /var/log/dodla-bootstrap.log 2>&1
-
-        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-        echo "  Dodla Green Bootstrap — $(date)"
-        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "Dodla Green bootstrap — $(date)"
 
         # ── SSH keys ────────────────────────────────────────────────────────
         mkdir -p /home/ubuntu/.ssh
@@ -81,131 +71,177 @@ Resources:
         chmod 700 /home/ubuntu/.ssh && chmod 600 /home/ubuntu/.ssh/authorized_keys
         chown -R ubuntu:ubuntu /home/ubuntu/.ssh
 
-        # ── Packages ────────────────────────────────────────────────────────
+        # ── 1 GB swap: headroom for PostgreSQL + Node on a 1 GB box ─────────
+        fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+        echo '/swapfile none swap sw 0 0' >> /etc/fstab
+        sysctl -w vm.swappiness=20 && echo 'vm.swappiness=20' >> /etc/sysctl.conf
+
+        # ── packages ────────────────────────────────────────────────────────
         export DEBIAN_FRONTEND=noninteractive
         apt-get update -qq
-        apt-get install -y -qq nginx certbot python3-certbot-nginx rsync curl
-        echo "✅ packages installed"
+        apt-get install -y -qq curl ca-certificates gnupg rsync nginx certbot python3-certbot-nginx postgresql postgresql-contrib
+        curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+        apt-get install -y -qq nodejs
+        echo "node $(node -v), $(psql --version)"
 
-        # ── Release layout ──────────────────────────────────────────────────
-        # /app/releases/<sha>/  one directory per deploy (last 5 kept)
-        # /app/current          symlink nginx serves; swapped atomically
-        mkdir -p /app/releases/bootstrap
-        cat > /app/releases/bootstrap/dodla-farm-connect.html << 'HTMLEOF'
-        <!doctype html><meta charset="utf-8"><title>Dodla Green</title>
-        <p style="font-family:sans-serif">Dodla Green server is ready. Waiting for the first deploy from GitHub Actions.</p>
-        HTMLEOF
-        echo '{"commit":"bootstrap"}' > /app/releases/bootstrap/version.json
+        # ── PostgreSQL (on the box), trimmed for 1 GB ───────────────────────
+        systemctl enable --now postgresql
+        PGCONF=$(sudo -u postgres psql -tAc "SHOW config_file;")
+        sed -i "s/^#*shared_buffers.*/shared_buffers = 128MB/" "$PGCONF"
+        sed -i "s/^#*max_connections.*/max_connections = 40/" "$PGCONF"
+        sed -i "s/^#*work_mem.*/work_mem = 4MB/" "$PGCONF"
+        systemctl restart postgresql
+        # the database password is made here and never leaves the box
+        DBPW=$(openssl rand -hex 24)
+        sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE ROLE dodla LOGIN PASSWORD '$DBPW';"
+        sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE dodla OWNER dodla;"
+
+        # ── the API's account, settings and files ───────────────────────────
+        useradd --system --home /var/lib/dodla --shell /usr/sbin/nologin dodla-api
+        mkdir -p /var/lib/dodla/uploads /etc/dodla /var/backups/dodla
+        chown -R dodla-api:dodla-api /var/lib/dodla && chmod 750 /var/lib/dodla /var/lib/dodla/uploads
+        cat > /etc/dodla/api.env << ENVEOF
+        NODE_ENV=production
+        HOST=127.0.0.1
+        PORT=4000
+        DATABASE_URL=postgres://dodla:$DBPW@127.0.0.1:5432/dodla
+        UPLOAD_DIR=/var/lib/dodla/uploads
+        CORS_ORIGINS=https://${Domain}
+        ENVEOF
+        chown root:dodla-api /etc/dodla/api.env && chmod 640 /etc/dodla/api.env
+
+        # ── release layout: /app/releases/<sha>/{web,api}, /app/current → one
+        mkdir -p /app/releases/bootstrap/web
+        echo '<!doctype html><meta charset="utf-8"><title>Dodla Green</title><p style="font-family:sans-serif">Dodla Green server is ready. Waiting for the first deploy.</p>' > /app/releases/bootstrap/web/index.html
+        echo '{"commit":"bootstrap"}' > /app/releases/bootstrap/web/version.json
         ln -sfn /app/releases/bootstrap /app/current
         chown -R ubuntu:ubuntu /app
 
-        # ── nginx ───────────────────────────────────────────────────────────
-        # default_server so the bare IP also answers (used by the smoke test
-        # before DNS exists). Only built files are public: dotfiles, sources
-        # and notes are refused even if one ever lands in a release.
+        # ── the API as a service (starts once a release has the API) ────────
+        cat > /etc/systemd/system/dodla-api.service << 'UNITEOF'
+        [Unit]
+        Description=Dodla Green API
+        After=network.target postgresql.service
+        ConditionPathExists=/app/current/api/dist/server.js
+
+        [Service]
+        User=dodla-api
+        Group=dodla-api
+        WorkingDirectory=/app/current/api
+        EnvironmentFile=/etc/dodla/api.env
+        ExecStart=/usr/bin/node dist/server.js
+        Restart=always
+        RestartSec=3
+        NoNewPrivileges=true
+        ProtectSystem=full
+        ProtectHome=true
+        PrivateTmp=true
+        ReadWritePaths=/var/lib/dodla
+
+        [Install]
+        WantedBy=multi-user.target
+        UNITEOF
+        systemctl daemon-reload
+        systemctl enable dodla-api
+
+        # ── nginx: the website at /, the API at /api ────────────────────────
         cat > /etc/nginx/sites-available/dodla << 'NGINXEOF'
         server {
             listen 80 default_server;
             listen [::]:80 default_server;
             server_name ${Domain} _;
-
-            root /app/current;
-            index dodla-farm-connect.html;
-
+            root /app/current/web;
+            index index.html;
             server_tokens off;
+            client_max_body_size 12m;
+
             add_header X-Content-Type-Options nosniff always;
             add_header Referrer-Policy strict-origin-when-cross-origin always;
             add_header X-Frame-Options SAMEORIGIN always;
 
             gzip on;
-            gzip_types text/html text/css application/javascript application/json image/svg+xml;
+            gzip_types text/css application/javascript application/json image/svg+xml;
             gzip_min_length 1024;
 
-            location ~ /\.            { return 404; }
-            location ^~ /src/         { return 404; }
-            location ^~ /infrastructure/ { return 404; }
-            location ~* \.(md|yml|yaml|sh)$ { return 404; }
-
+            location /api/ {
+                proxy_pass http://127.0.0.1:4000/;
+                proxy_http_version 1.1;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+                proxy_read_timeout 60s;
+            }
+            location ~ /\. { return 404; }
+            # hashed build files never change; everything else revalidates
+            location /_expo/static/ {
+                add_header Cache-Control "public, max-age=31536000, immutable" always;
+                try_files $uri =404;
+            }
             location = /version.json {
                 add_header Cache-Control "no-store" always;
                 try_files $uri =404;
             }
-            location ~* \.html?$ {
-                # revalidate every load so a deploy is visible immediately
-                add_header Cache-Control "no-cache" always;
-                try_files $uri =404;
-            }
             location / {
-                try_files $uri $uri/ =404;
+                add_header Cache-Control "no-cache" always;
+                try_files $uri $uri/ /index.html;
             }
         }
         NGINXEOF
         ln -sf /etc/nginx/sites-available/dodla /etc/nginx/sites-enabled/dodla
         rm -f /etc/nginx/sites-enabled/default
-        nginx -t && systemctl restart nginx
-        systemctl enable nginx
-        echo "✅ nginx configured"
+        nginx -t && systemctl restart nginx && systemctl enable nginx
+        systemctl enable --now certbot.timer
 
-        systemctl enable certbot.timer
-        systemctl start certbot.timer
-
-        # ── One-shot SSL script (deploy.yml also runs this automatically) ───
         cat > /app/init-ssl.sh << 'SSLEOF'
         #!/bin/bash
         set -e
         sudo certbot --nginx -d ${Domain} --non-interactive --agree-tos -m ${CertbotEmail} --redirect
-        echo "✅ SSL certificate issued for ${Domain}"
         SSLEOF
 
-        # ── Rollback to the previous release ────────────────────────────────
+        # ── nightly backups on the box, 14 days kept ────────────────────────
+        cat > /etc/cron.daily/dodla-backup << 'BAKEOF'
+        #!/bin/bash
+        set -e
+        D=$(date +%F)
+        sudo -u postgres pg_dump dodla | gzip > /var/backups/dodla/db-$D.sql.gz
+        tar -czf /var/backups/dodla/uploads-$D.tar.gz -C /var/lib/dodla uploads
+        find /var/backups/dodla -type f -mtime +14 -delete
+        BAKEOF
+        chmod 750 /etc/cron.daily/dodla-backup
+
+        # ── rollback to an earlier release (code only; migrations stay) ─────
         cat > /app/rollback.sh << 'RBEOF'
         #!/bin/bash
-        # Usage: /app/rollback.sh            → previous release
-        #        /app/rollback.sh <sha>      → that release (ls /app/releases)
+        # Usage: /app/rollback.sh [sha]   (ls -t /app/releases)
         set -euo pipefail
         cd /app/releases
         CUR=$(basename "$(readlink -f /app/current)")
-        if [ $# -ge 1 ]; then TARGET=$1; else
-          TARGET=$(ls -1t | grep -vx "$CUR" | grep -vx bootstrap | head -1)
-        fi
-        [ -n "$TARGET" ] && [ -d "/app/releases/$TARGET" ] || { echo "❌ no release '$TARGET'"; ls -1t; exit 1; }
+        if [ $# -ge 1 ]; then TARGET=$1; else TARGET=$(ls -1t | grep -vx "$CUR" | grep -vx bootstrap | head -1); fi
+        [ -d "/app/releases/$TARGET" ] || { echo "no release $TARGET"; ls -1t; exit 1; }
         ln -sfn "/app/releases/$TARGET" /app/current.tmp && mv -T /app/current.tmp /app/current
-        echo "✅ /app/current → $TARGET (was $CUR)"
+        sudo systemctl restart dodla-api
+        echo "current → $TARGET (was $CUR)"
         RBEOF
-        chmod +x /app/init-ssl.sh /app/rollback.sh
-        chown ubuntu:ubuntu /app/init-ssl.sh /app/rollback.sh
+        chmod +x /app/init-ssl.sh /app/rollback.sh && chown ubuntu:ubuntu /app/init-ssl.sh /app/rollback.sh
 
-        echo ""
-        echo "═══════════════════════════════════════════════"
-        echo "✅ Bootstrap complete — nginx on 80, serving /app/current"
-        echo "   Point ${Domain} at this IP; the next deploy issues the certificate."
-        echo "═══════════════════════════════════════════════"
+        echo "Bootstrap complete — $(date)"
 
-  # ── Static IP ──────────────────────────────────────────────────────────────
   ProdStaticIp:
     Type: AWS::Lightsail::StaticIp
-    DependsOn: ProdInstance
     Properties:
       StaticIpName: dodla-prod-ip
-      AttachedTo: dodla-prod
+      AttachedTo: !Ref ProdInstance
 
 Outputs:
+  InstanceName:
+    Value: !Ref ProdInstance
   InstanceIp:
-    Description: Static IP of the production server (GoDaddy A record for the domain)
+    Description: Static IP (GoDaddy A record for the domain)
     Value: !GetAtt ProdStaticIp.IpAddress
-
   SshCommand:
-    Description: SSH into the production server
     Value: !Sub "ssh ubuntu@${ProdStaticIp.IpAddress}"
-
-  AppUrlHttp:
-    Description: The app over plain HTTP (works before DNS is set)
-    Value: !Sub "http://${ProdStaticIp.IpAddress}"
-
-  AppUrl:
-    Description: The app once DNS points here and the certificate is issued
-    Value: !Sub "https://${Domain}"
-
   BootstrapLog:
-    Description: Bootstrap log (~2-3 min)
     Value: !Sub "ssh ubuntu@${ProdStaticIp.IpAddress} sudo tail -f /var/log/dodla-bootstrap.log"
+  AppUrl:
+    Value: !Sub "https://${Domain}"
