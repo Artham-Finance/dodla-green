@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  # deploy.yml calls this as its gate, so a push to main is checked exactly
+  # once, before anything ships.
+  workflow_call:
+
+jobs:
+  check:
+    name: Build, compare, translations
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # The served files are build outputs that are committed. Rebuilding them
+      # from src/ and comparing catches the two ways this goes wrong: an edit
+      # to src/ that was never rebuilt, and an edit made directly to the built
+      # HTML that the next build would silently throw away. build.js also
+      # throws on a syntax error or if the reused v1 line ranges moved.
+      - name: Rebuild from src/
+        run: node src/build.js dodla-green-v1-direct-farmer.html "$RUNNER_TEMP/built.html"
+
+      - name: Committed build matches src/
+        run: |
+          set -e
+          fail=0
+          for f in dodla-farm-connect.html Dodla-Green-Master-Supplier.html; do
+            if cmp -s "$RUNNER_TEMP/built.html" "$f"; then echo "✓ $f is up to date"
+            else echo "::error file=$f::$f does not match a fresh build of src/. Run: node src/build.js dodla-green-v1-direct-farmer.html $f"; fail=1; fi
+          done
+          if cmp -s dodla-green-v1-direct-farmer.html Dodla-Green.html; then echo "✓ Dodla-Green.html matches the v1 file"
+          else echo "::error file=Dodla-Green.html::Dodla-Green.html differs from dodla-green-v1-direct-farmer.html"; fail=1; fi
+          exit $fail
+
+      - name: Translations complete
+        run: |
+          out=$(node src/keys.js check)
+          echo "$out" | head -1
+          echo "$out" | grep -E '^\s+MISSING' && { echo "::error::supplier-side text without a translation (see above)"; exit 1; }
+          echo "$out" | head -1 | grep -q 'missing 0'
