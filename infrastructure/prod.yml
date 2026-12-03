@@ -15,7 +15,7 @@ Description: >
 Parameters:
   InstanceName:
     Type: String
-    Default: dodla-prod-2
+    Default: dodla-prod-3
     Description: Lightsail instance name. Change it when the bundle changes (a resize is a replacement).
 
   AvailabilityZone:
@@ -57,7 +57,11 @@ Resources:
           - { FromPort: 22, ToPort: 22, Protocol: tcp, AccessFrom: "0.0.0.0/0" }
           - { FromPort: 80, ToPort: 80, Protocol: tcp, AccessFrom: "0.0.0.0/0" }
           - { FromPort: 443, ToPort: 443, Protocol: tcp, AccessFrom: "0.0.0.0/0" }
+      # Lightsail prepends its own setup lines and runs user data with /bin/sh
+      # (dash), which ignores our #!/bin/bash and rejects `set -o pipefail`.
+      # So the bootstrap is written to a file and run with bash.
       UserData: !Sub |
+        cat > /root/dodla-bootstrap.sh << 'BOOTSTRAPEOF'
         #!/bin/bash
         set -euo pipefail
         exec > /var/log/dodla-bootstrap.log 2>&1
@@ -226,6 +230,8 @@ Resources:
         chmod +x /app/init-ssl.sh /app/rollback.sh && chown ubuntu:ubuntu /app/init-ssl.sh /app/rollback.sh
 
         echo "Bootstrap complete — $(date)"
+        BOOTSTRAPEOF
+        bash /root/dodla-bootstrap.sh
 
   ProdStaticIp:
     Type: AWS::Lightsail::StaticIp
