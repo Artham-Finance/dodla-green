@@ -3,10 +3,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PhotoSlot } from '@/components/photo-picker';
-import { Card, ErrorBox, H1, Loading, Muted, Note, Screen } from '@/components/ui';
+import { Btn, Card, ErrorBox, H1, Loading, Muted, Note, Screen } from '@/components/ui';
 import { useSession } from '@/ctx';
 import { upload } from '@/lib/api';
 import { DOC_TYPES, ROLE_LABEL, type DocType, type SupplierDetail } from '@/lib/types';
+import type { Books } from '@/lib/books';
+import { inr } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 import { useLoad } from '@/lib/use-load';
 import { usePalette } from '@/lib/use-palette';
 
@@ -40,12 +43,8 @@ function SupplierHome() {
       {s.status === 'Pending' ? <Note tone="amber" title="Waiting for approval">Dodla is checking your details and documents. You can start recording farmers and supplies once you are approved. Pull down to check again.</Note> : null}
       {s.status === 'Rejected' ? <Note tone="bad" title="Registration not approved">{s.history.at(-1)?.note || 'Please contact Dodla for details.'}</Note> : null}
       {s.status === 'Suspended' ? <Note tone="bad" title="Account on hold">{`You can view your records but cannot add new ones. ${s.history.at(-1)?.note ?? ''} Contact Dodla.`}</Note> : null}
-      {s.status === 'Active' ? (
-        <Card title="Your farmers and ledger">
-          <Muted>Funds from Dodla, farmer advances, items bought and payments will show here in the next update of the app.</Muted>
-        </Card>
-      ) : null}
-      {s.status !== 'Rejected' ? (
+      {s.status === 'Active' || s.status === 'Suspended' ? <SupplierMoney active={s.status === 'Active'} /> : null}
+      {s.status === 'Pending' ? (
         <Card title="Your documents">
           <Muted small>{have.size} of {DOC_TYPES.length} added. Dodla checks these before approving you.</Muted>
           {DOC_TYPES.map(t => <PhotoSlot key={t} title={t} done={have.has(t)} busy={busy !== null} onPicked={u => add(t, u)} />)}
@@ -54,6 +53,51 @@ function SupplierHome() {
         </Card>
       ) : null}
     </Screen>
+  );
+}
+
+// Home card (1 Dec): Received from Dodla − Given to farmers − Own expenses =
+// Dodla funds still with you; then the position with Dodla and any alerts.
+function SupplierMoney({ active }: { active: boolean }) {
+  const c = usePalette();
+  const { t } = useI18n();
+  const { data: b, error } = useLoad<Books>('/me/books');
+  if (!b) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />;
+  const f = b.fundsInHand, net = b.account.net;
+  const clar = b.invoices.filter(i => i.status === 'Clarification needed');
+  const line = (k: string, v: number, sign = '', strong = false) => (
+    <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4, borderTopWidth: strong ? 1 : 0, borderColor: c.line }}>
+      <Text style={{ color: c.ink, fontWeight: strong ? '800' : '500' }}>{sign}{k}</Text>
+      <Text style={{ color: strong && v < 0 ? c.bad : c.ink, fontWeight: strong ? '800' : '600' }}>{inr(v)}</Text>
+    </View>
+  );
+  return (
+    <>
+      {clar.length ? (
+        <Pressable onPress={() => router.push({ pathname: '/ledger/invoice', params: { id: String(clar[0].id) } })} accessibilityRole="button">
+          <Note tone="amber" title={t('Dodla asked about invoices: {n}', { n: clar.length })}>{`${clar[0].invNo}: ${clar[0].note} ›`}</Note>
+        </Pressable>
+      ) : null}
+      <Card title={t('Dodla funds still with you')}>
+        {line(t('Received from Dodla'), f.received)}
+        {line(t('Given to farmers'), f.givenToFarmers, '− ')}
+        {f.ownExpenses ? line(t('Own expenses'), f.ownExpenses, '− ') : null}
+        {line(t('Dodla funds with you'), f.available, '', true)}
+      </Card>
+      <Card title={t('Account with Dodla')}>
+        <Text style={{ color: net > 0 ? c.good : c.ink, fontSize: 20, fontWeight: '800' }}>
+          {Math.abs(net) < 1 ? t('Settled') : net > 0 ? `${t('Dodla owes you')} ${inr(net)}` : `${t('Outstanding to Dodla')} ${inr(-net)}`}
+        </Text>
+        <Muted small>{t('Farmers')}: {b.farmers.count} · {t('Outstanding')} {inr(b.farmers.advanceOutstanding)} · {t('Payable to farmers')} {inr(b.farmers.payableToFarmers)}</Muted>
+      </Card>
+      {active ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}><Btn small label={t('Pay farmer')} onPress={() => router.push('/ledger/pay')} /></View>
+          <View style={{ flex: 1 }}><Btn small kind="ghost" label={t('Buy from farmer')} onPress={() => router.push('/ledger/buy')} /></View>
+          <View style={{ flex: 1 }}><Btn small kind="ghost" label="＋" onPress={() => router.push('/ledger/add')} /></View>
+        </View>
+      ) : null}
+    </>
   );
 }
 
