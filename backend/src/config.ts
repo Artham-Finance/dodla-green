@@ -1,5 +1,7 @@
-// Settings come from the environment (on the prod box: /app/backend/.env,
-// loaded by the process manager). Nothing secret has a default.
+import fs from 'node:fs';
+
+// Settings come from the environment (on the prod box: /etc/dodla/api.env,
+// loaded by the dodla-api systemd service). Nothing secret has a default.
 const env = process.env;
 
 export const config = {
@@ -12,5 +14,15 @@ export const config = {
   // do not send an Origin header and are unaffected.
   corsOrigins: (env.CORS_ORIGINS ?? 'https://dodla.artham.app,http://localhost:8081,http://localhost:5178')
     .split(',').map(s => s.trim()).filter(Boolean),
-  commit: env.GIT_COMMIT ?? 'dev',
+  commit: env.GIT_COMMIT ?? releaseCommit() ?? 'dev',
 };
+
+// The deploy writes the commit it shipped into <release>/api/COMMIT, so
+// /health can say which build is running (checked by the deploy's smoke test).
+function releaseCommit(): string | null {
+  try {
+    return fs.readFileSync(new URL('../COMMIT', import.meta.url), 'utf8').trim() || null;
+  } catch {
+    return null;
+  }
+}
