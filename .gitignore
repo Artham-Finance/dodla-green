@@ -7,3 +7,6 @@ backend/dist/
 backend/.env
 backend/.env.*
 mobile/.claude/settings.local.json
+backend/uploads/
+backend/.test-uploads/
+mobile/.claude/

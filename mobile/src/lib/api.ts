@@ -29,6 +29,25 @@ export interface Me {
   status?: SupplierStatus;
 }
 
+// Uploads a photo or PDF picked on the phone (multipart, one file). Uses
+// expo/fetch with a File from expo-file-system, the documented way to send a
+// local file in SDK 58.
+export async function upload<T>(path: string, uri: string, token: string): Promise<T> {
+  const { fetch: expoFetch } = await import('expo/fetch');
+  const { File } = await import('expo-file-system');
+  const body = new FormData();
+  body.append('file', new File(uri));
+  let res;
+  try {
+    res = await expoFetch(API_BASE + path, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body });
+  } catch {
+    throw new ApiError(0, 'Upload failed. Check your internet connection and try again.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error || 'Upload failed. Please try again.');
+  return data as T;
+}
+
 export async function api<T>(path: string, opts: { method?: string; body?: unknown; token?: string | null } = {}): Promise<T> {
   let res: Response;
   try {
