@@ -105,5 +105,12 @@ jobs:
         run: npx tsc --noEmit
       - name: Lint
         run: npx expo lint
+      # Project health checks. Version drift is checked separately as a warning:
+      # Expo ships patch releases often, and a release upstream must not block
+      # a deploy of code that has not changed.
       - name: expo-doctor
+        env:
+          EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK: "1"
         run: npx expo-doctor
+      - name: Expo package versions (warning only)
+        run: npx expo install --check || echo "::warning::Expo packages are behind the SDK's expected versions; run 'npx expo install --fix' in mobile/."
