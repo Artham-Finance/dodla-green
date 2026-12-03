@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { notify } from '@/lib/notify';
 import { usePalette } from '@/lib/use-palette';
 
 // Take a photo of a document, or choose one from the gallery. Returns the
@@ -9,7 +10,7 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<string | 
   if (source === 'camera') {
     const p = await ImagePicker.requestCameraPermissionsAsync();
     if (!p.granted) {
-      Alert.alert('Camera not allowed', 'Allow Dodla Green to use the camera in your phone’s Settings, or choose a photo from the gallery.');
+      notify('Camera not allowed', 'Allow Dodla Green to use the camera in your phone’s Settings, or choose a photo from the gallery.');
       return null;
     }
   }

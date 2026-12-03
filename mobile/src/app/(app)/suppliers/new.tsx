@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
+import { notify } from '@/lib/notify';
 import { Note, Screen } from '@/components/ui';
 import { SupplierForm, toBody, type PickedDocs, type SupplierFormValues } from '@/components/supplier-form';
 import { useSession } from '@/ctx';
@@ -18,7 +18,7 @@ export default function NewSupplier() {
     for (const [type, uri] of Object.entries(docs) as [DocType, string][]) {
       try { await upload(`/suppliers/${s.id}/documents?type=${encodeURIComponent(type)}`, uri, token!); } catch { failed.push(type); }
     }
-    Alert.alert(`${s.name} registered`, `Approved as ${s.code}. Sign-in ID: ${s.login}.${failed.length ? `\n\nNot uploaded: ${failed.join(', ')}. Add them from the supplier page.` : ''}`);
+    notify(`${s.name} registered`, `Approved as ${s.code}. Sign-in ID: ${s.login}.${failed.length ? `\n\nNot uploaded: ${failed.join(', ')}. Add them from the supplier page.` : ''}`);
     router.replace(`/suppliers/${s.id}`);
   }
   return <Screen><SupplierForm submitLabel="Register and approve" onSubmit={submit} intro="Suppliers registered by Dodla are approved at once." /></Screen>;

@@ -25,6 +25,10 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Label>Suppliers</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.2.fill" md="groups" />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="approvals" hidden={!staff}>
+        <NativeTabs.Trigger.Label>Approvals</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="checkmark.seal.fill" md="fact_check" />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="account">
         <NativeTabs.Trigger.Label>Account</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.crop.circle" md="account_circle" />
