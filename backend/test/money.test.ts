@@ -2,7 +2,7 @@
 // examples (HANDOFF.md) as the expected figures.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { call, form, JPEG, multipart, PW, setup, signIn, staff, type Ctx } from './helpers.js';
+import { call, form, JPEG, multipart, pendingSupplier, PW, setup, signIn, staff, type Ctx } from './helpers.js';
 
 let ctx: Ctx;
 let admin: string, mgmt: string, accts: string;
@@ -34,7 +34,7 @@ after(async () => { await ctx.app.close(); await ctx.db.end(); });
 
 describe('farmers', () => {
   test('only an active supplier adds farmers; codes start at FM-2001', async () => {
-    const p = ok(await call(ctx, 'POST', '/suppliers/register', undefined, form({ login: 'pending.one', mobile: '9000000199', gstin: '' })), 201);
+    const p = await pendingSupplier(ctx, { login: 'pending.one', mobile: '9000000199', gstin: '' });
     assert.match(err(await call(ctx, 'POST', '/farmers', p.token, { name: 'X', mobile: '9876500001', village: 'V', state: 'Tamil Nadu', city: 'Erode' }), 403), /Only approved, active master suppliers/);
     const f = await addFarmer('Ramesh Reddy', '98765 00001');
     assert.equal(f.code, 'FM-2001'); assert.equal(f.mobile, '9876500001');

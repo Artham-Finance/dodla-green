@@ -6,12 +6,15 @@ import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
 import { Toast } from '@/components/toast';
 import { C } from '@/constants/theme';
+import { AppHeader } from '@/components/app-header';
+import { Btn, T } from '@/components/ui';
 import { SessionProvider, useSession } from '@/ctx';
-import { LangProvider } from '@/lib/i18n';
+import { LangProvider, useI18n } from '@/lib/i18n';
 
 // Keep the splash up until the fonts are in and the saved session has been
 // checked, so a signed-in user never sees the sign-in screen flash first.
@@ -48,10 +51,13 @@ function SplashController({ ready }: { ready: boolean }) {
 }
 
 function RootNavigator() {
-  const { me, isLoading } = useSession();
+  const { me, isLoading, unreachable } = useSession();
   // Wait for the saved session before choosing a screen, so opening a link
   // (or reloading the website) on a signed-in page stays on that page.
   if (isLoading) return null;
+  // A saved session that could not be checked (no network): never send the
+  // user back to sign in for that, offer to try again.
+  if (!me && unreachable) return <Reconnect />;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
       <Stack.Protected guard={!!me}>
@@ -59,8 +65,22 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={!me}>
         <Stack.Screen name="sign-in" />
-        <Stack.Screen name="register" />
       </Stack.Protected>
     </Stack>
+  );
+}
+
+function Reconnect() {
+  const { refresh, signOut } = useSession();
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <AppHeader lang onSignOut={() => { signOut(); }} />
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16, maxWidth: 520, width: '100%', alignSelf: 'center' }}>
+        <T center color={C.muted}>{t('Could not reach Dodla. Check the internet connection and try again.')}</T>
+        <Btn label={t('Try again')} busy={busy} onPress={() => { setBusy(true); refresh().catch(() => {}).finally(() => setBusy(false)); }} />
+      </View>
+    </View>
   );
 }

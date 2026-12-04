@@ -37,7 +37,7 @@ export async function buildApp(db: Db, opts: { logger?: boolean; loginLimitPerMi
   });
 
   authRoutes(app, db, opts.loginLimitPerMinute ?? 10);
-  supplierRoutes(app, db, opts.loginLimitPerMinute ?? 5);
+  supplierRoutes(app, db);
   userRoutes(app, db);
   masterRoutes(app, db);
   farmerRoutes(app, db);

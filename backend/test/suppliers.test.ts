@@ -1,6 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { call, form, JPEG, multipart, PDF, PW, setup, signIn, staff, type Ctx } from './helpers.js';
+import { call, form, JPEG, multipart, PDF, pendingSupplier, PW, setup, signIn, staff, type Ctx } from './helpers.js';
 
 let ctx: Ctx;
 let admin: string, mgmt: string, accts: string;
@@ -12,25 +12,27 @@ before(async () => {
 });
 after(async () => { await ctx.app.close(); await ctx.db.end(); });
 
-const register = (over = {}) => call(ctx, 'POST', '/suppliers/register', undefined, form(over));
+const create = (over = {}) => call(ctx, 'POST', '/suppliers', admin, form(over));
 
-describe('self-registration', () => {
-  let token: string, id: number;
-  test('creates a Pending supplier and signs them in', async () => {
-    const r = await register();
-    assert.equal(r.statusCode, 201, r.body);
-    const b = r.json();
-    token = b.token; id = b.supplier.id;
-    assert.equal(b.supplier.code, 'MS-101');
-    assert.equal(b.supplier.status, 'Pending');
-    assert.equal(b.supplier.mobile, '9876543210');
-    assert.equal(b.supplier.bank.acctLast4, '9012', 'only the last four digits are kept');
-    assert.deepEqual(b.supplier.history.map((h: any) => [h.status, h.by]), [['Submitted', 'K. Test']]);
-    assert.ok(!JSON.stringify(b).includes('password'), 'no password data in the response');
+describe('self-registration is closed', () => {
+  test('there is no public registration; only signed-in Dodla staff create suppliers', async () => {
+    assert.equal((await call(ctx, 'POST', '/suppliers/register', undefined, form())).statusCode, 404);
+    assert.equal((await call(ctx, 'POST', '/suppliers', undefined, form())).statusCode, 401);
   });
-  test('the new supplier sees their own record', async () => {
+});
+
+describe('a registration made before 4 Dec (Pending)', () => {
+  let token: string, id: number;
+  before(async () => ({ token, id } = await pendingSupplier(ctx)));
+  test('waits as Pending and sees their own record', async () => {
     const r = await call(ctx, 'GET', '/me/supplier', token);
-    assert.equal(r.statusCode, 200); assert.equal(r.json().id, id); assert.equal(r.json().status, 'Pending');
+    assert.equal(r.statusCode, 200);
+    const b = r.json();
+    assert.equal(b.id, id); assert.equal(b.code, 'MS-101'); assert.equal(b.status, 'Pending');
+    assert.equal(b.mobile, '9876543210');
+    assert.equal(b.bank.acctLast4, '9012', 'only the last four digits are kept');
+    assert.deepEqual(b.history.map((h: any) => [h.status, h.by]), [['Submitted', 'K. Test']]);
+    assert.ok(!JSON.stringify(b).includes('password'), 'no password data in the response');
   });
   test('validation messages match the web app', async () => {
     const cases: [object, RegExp][] = [
@@ -42,15 +44,15 @@ describe('self-registration', () => {
       [{ state: 'Goa' }, /Choose the state/],
     ];
     for (const [over, msg] of cases) {
-      const r = await register({ ...over, mobile: (over as any).mobile ?? '9000000001', login: (over as any).login ?? 'other.one', gstin: (over as any).gstin ?? '' });
+      const r = await create({ ...over, mobile: (over as any).mobile ?? '9000000001', login: (over as any).login ?? 'other.one', gstin: (over as any).gstin ?? '' });
       assert.equal(r.statusCode, 400, JSON.stringify(over)); assert.match(r.json().error, msg);
     }
   });
   test('duplicates are refused', async () => {
-    assert.match((await register({ login: 'new.one' })).json().error, /mobile number is already registered/);
-    assert.match((await register({ mobile: '9000000002', login: 'new.two' })).json().error, /GSTIN is already registered/);
-    assert.match((await register({ mobile: '9000000003', gstin: '', login: 'test.traders' })).json().error, /already taken/);
-    assert.match((await register({ mobile: '9000000004', gstin: '', login: 'a.admin' })).json().error, /already taken/, 'staff user IDs are taken too');
+    assert.match((await create({ login: 'new.one' })).json().error, /mobile number is already registered/);
+    assert.match((await create({ mobile: '9000000002', login: 'new.two' })).json().error, /GSTIN is already registered/);
+    assert.match((await create({ mobile: '9000000003', gstin: '', login: 'test.traders' })).json().error, /already taken/);
+    assert.match((await create({ mobile: '9000000004', gstin: '', login: 'a.admin' })).json().error, /already taken/, 'staff user IDs are taken too');
   });
 });
 
@@ -104,7 +106,7 @@ describe('decisions', () => {
     assert.equal(r.json().status, 'Active'); assert.equal(r.json().history.at(-1).status, 'Reactivated');
   });
   test('rejecting a registration needs a note', async () => {
-    const s = (await register({ mobile: '9000000010', gstin: '', login: 'reject.me' })).json().supplier;
+    const s = await pendingSupplier(ctx, { mobile: '9000000010', gstin: '', login: 'reject.me' });
     assert.equal((await call(ctx, 'POST', `/suppliers/${s.id}/status`, mgmt, { status: 'Rejected' })).statusCode, 400);
     const r = await call(ctx, 'POST', `/suppliers/${s.id}/status`, mgmt, { status: 'Rejected', note: 'Documents do not match' });
     assert.equal(r.json().status, 'Rejected');

@@ -1,8 +1,8 @@
 // Sign in (prototype renderLogin; reference s00): the top bar with EN / த,
 // the logo between two turmeric plants, Master supplier | Dodla staff, the
-// form card, "New master supplier? Register here" and the farmers note.
+// form card and the farmers note. No self-registration (4 Dec 2026): only
+// accounts Dodla creates can sign in, so the prototype's "Register here" is gone.
 // The demo sign-in chips of the prototype are not shown (production).
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,7 +55,7 @@ export default function SignIn() {
           </Card>
           {!staff ? (
             <>
-              <Btn kind="plain" label={t('New master supplier? Register here')} onPress={() => router.push('/register')} />
+              <T size={14} color={C.muted} center>{t('New master supplier? Ask Dodla to create your account.')}</T>
               <T size={14} color={C.muted} center>{t('Farmers are registered by their master supplier. They do not need to sign in.')}</T>
             </>
           ) : null}

@@ -3,6 +3,8 @@ import { createPool, type Db } from '../src/db.js';
 import { migrate } from '../src/migrate.js';
 import { hashPassword } from '../src/auth.js';
 import { buildApp } from '../src/app.js';
+import { createSupplier } from '../src/routes/suppliers.js';
+import { SupplierForm } from '../src/validate.js';
 
 export const PW = 'test-password-1';
 
@@ -40,6 +42,16 @@ export const form = (over: Record<string, unknown> = {}) => ({
   gstin: '33ABCPM4821K1Z5', pan: 'ABCPM4821K', bankName: 'Indian Bank', bankAccount: '1234 5678 9012', bankIfsc: 'IDIB000D021',
   login: 'test.traders', password: PW, ...over,
 });
+
+// A Pending (self-registered) supplier, signed in. Self-registration was
+// removed from the API on 4 Dec 2026; this stands in for registrations made
+// before then, which still wait in Approvals.
+export async function pendingSupplier(ctx: Ctx, over: Record<string, unknown> = {}) {
+  const f = form(over);
+  const r = await createSupplier(ctx.db, SupplierForm.parse(f), null);
+  if ('error' in r) throw new Error(r.error);
+  return { id: r.id, token: await signIn(ctx, 'supplier', String(f.login)) };
+}
 
 // A multipart body with one file part.
 export function multipart(data: Buffer, filename: string, mime: string) {
