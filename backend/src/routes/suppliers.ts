@@ -80,7 +80,7 @@ const TRANSITIONS: Record<Status, Partial<Record<Status, string>>> = {
   Pending: { Active: 'Approved', Rejected: 'Rejected' },
   Active: { Suspended: 'Suspended' },
   Suspended: { Active: 'Reactivated' },
-  Rejected: {},
+  Rejected: { Active: 'Approved' }, // web app: a rejected registration can still be approved, with a note
 };
 
 // registerLimit: self-registrations per IP per minute.
