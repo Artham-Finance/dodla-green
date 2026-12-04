@@ -60,6 +60,22 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
     return rows.map(f => { const l = led(Number(f.id)); return { ...farmerView(f), outstanding: l.outstanding, payable: l.payable, kgSupplied: l.supKg }; });
   });
 
+  // ── every purchase from the supplier's farmers, with lines (web app sBuys:
+  //    "Items bought from farmers"); staff pass ?supplierId= ──
+  app.get('/purchases', { preHandler: signedIn }, async req => {
+    const p = req.principal!;
+    const sid = p.kind === 'supplier' ? p.id : z.coerce.number().int().positive().parse((req.query as { supplierId?: string }).supplierId);
+    const [pur, lines] = await Promise.all([
+      db.query(`select p.id, p.date, p.value, p.kg, p.remarks, f.id as "farmerId", f.name as farmer, f.code as "farmerCode"
+                  from purchases p join farmers f on f.id = p.farmer_id where p.supplier_id = $1 order by p.date desc, p.created_at desc`, [sid]).then(r => r.rows),
+      db.query(`select l.purchase_id, l.material_id as "materialId", m.en as material, l.qty, l.unit, l.kg, l.rate, l.value
+                  from purchase_lines l join purchases p on p.id = l.purchase_id join materials m on m.id = l.material_id where p.supplier_id = $1 order by l.id`, [sid]).then(r => r.rows),
+    ]);
+    const by = new Map<string, any[]>();
+    for (const { purchase_id, ...l } of lines) { const k = String(purchase_id); if (!by.has(k)) by.set(k, []); by.get(k)!.push(l); }
+    return pur.map(r => ({ ...r, id: Number(r.id), farmerId: Number(r.farmerId), lines: by.get(String(r.id)) ?? [] }));
+  });
+
   // ── add a farmer (web app sFarmer, 1 Dec rules: mobile is the ID) ──
   const NewFarmer = z.object({
     mobile: z.string(), name: z.string().transform(s => s.replace(/\s+/g, ' ').trim()),

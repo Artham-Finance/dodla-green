@@ -255,6 +255,29 @@ describe('attachments', () => {
   });
 });
 
+describe('lists for the phone screens', () => {
+  test('purchases: a supplier sees its own with lines and farmer; staff pass supplierId', async () => {
+    const mine = ok(await call(ctx, 'GET', '/purchases', A.token));
+    assert.ok(mine.length > 0);
+    const p = mine[0];
+    assert.equal(typeof p.farmer, 'string'); assert.match(p.farmerCode, /^FM-/);
+    assert.ok(p.lines.length >= 1); assert.equal(p.lines[0].material.length > 0, true);
+    assert.equal(p.value, p.lines.reduce((a: number, l: { value: number }) => a + l.value, 0));
+    assert.ok(mine.every((x: { date: string }, i: number) => i === 0 || mine[i - 1].date >= x.date), 'newest first');
+    assert.deepEqual(ok(await call(ctx, 'GET', `/purchases?supplierId=${A.id}`, accts)).map((x: { id: number }) => x.id), mine.map((x: { id: number }) => x.id));
+    assert.ok(ok(await call(ctx, 'GET', '/purchases', B.token)).every((x: { id: number }) => !mine.some((m: { id: number }) => m.id === x.id)), 'never another supplier’s');
+    assert.equal((await call(ctx, 'GET', '/purchases', accts)).statusCode, 400, 'staff must say which supplier');
+  });
+  test('invoices carry their material lines; counts include farmers', async () => {
+    const inv = ok(await call(ctx, 'GET', `/invoices?supplierId=${A.id}`, accts));
+    assert.ok(inv.length > 0);
+    for (const i of inv) { assert.ok(i.lines.length >= 1); assert.equal(Math.round(i.lines.reduce((a: number, l: { kg: number }) => a + l.kg, 0)), Math.round(i.kg)); }
+    const c = ok(await call(ctx, 'GET', '/overview/counts', mgmt));
+    const all = await Promise.all([A, B].map(s => call(ctx, 'GET', `/farmers?supplierId=${s.id}`, mgmt).then(r => r.json().filter((f: { active: boolean }) => f.active).length)));
+    assert.ok(c.farmers >= all.reduce((a, n) => a + n, 0));
+  });
+});
+
 describe('concurrency', () => {
   test('two payments at once cannot together exceed the funds in hand', async () => {
     const C = await supplier('race.supplier', '9000000150');

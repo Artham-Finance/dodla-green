@@ -112,7 +112,13 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
          from invoices i join suppliers s on s.id = i.supplier_id
         where ($1::text is null or i.status = $1) and ($2::bigint is null or i.supplier_id = $2)
         order by case i.status when 'Submitted' then 0 when 'Clarification needed' then 1 else 2 end, i.date desc`, [q.status ?? null, q.supplierId ?? null])).rows;
-    return rows.map(r => ({ ...r, id: Number(r.id), supplierId: Number(r.supplierId) }));
+    // material lines, for the supply-by-month and material views
+    const lines = rows.length ? (await db.query(
+      `select l.invoice_id, l.material_id as "materialId", m.en as material, l.qty, l.unit, l.kg, l.rate, l.value
+         from invoice_lines l join materials m on m.id = l.material_id where l.invoice_id = any($1::bigint[]) order by l.id`, [rows.map(r => r.id)])).rows : [];
+    const by = new Map<string, any[]>();
+    for (const { invoice_id, ...l } of lines) { const k = String(invoice_id); if (!by.has(k)) by.set(k, []); by.get(k)!.push(l); }
+    return rows.map(r => ({ ...r, id: Number(r.id), supplierId: Number(r.supplierId), lines: by.get(String(r.id)) ?? [] }));
   });
   app.get('/invoices/:id', { preHandler: signedIn }, async req => visible(req, await invView(db, Id.parse(req.params).id)));
 

@@ -1,6 +1,6 @@
-import { useColorScheme } from 'react-native';
-import { Colors, type Palette } from '@/constants/theme';
+import { C, type Palette } from '@/constants/theme';
 
+// One light palette, as on the web prototype.
 export function usePalette(): Palette {
-  return Colors[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  return C;
 }

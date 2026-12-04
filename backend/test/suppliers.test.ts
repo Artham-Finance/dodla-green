@@ -111,7 +111,7 @@ describe('decisions', () => {
   });
   test('overview counts', async () => {
     const c = (await call(ctx, 'GET', '/overview/counts', accts)).json();
-    assert.deepEqual(c, { pending: 0, active: 1, suspended: 0, rejected: 1 });
+    assert.deepEqual(c, { pending: 0, active: 1, suspended: 0, rejected: 1, farmers: 0 });
   });
 });
 

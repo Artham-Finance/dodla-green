@@ -1,17 +1,19 @@
+// Home. Master supplier: the prototype's sHome (27 Nov–1 Dec). Dodla staff on
+// a phone: mHomeM (27–30 Nov). Reference shots: s01-home, d01-home.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PhotoSlot } from '@/components/photo-picker';
-import { Btn, Card, ErrorBox, H1, Loading, Muted, Note, Screen, SumRow } from '@/components/ui';
+import { Card, Chev, ErrorBox, Hero, LinkArrow, ListCard, Loading, Muted, Note, PageHead, Screen, T, Table, Tile, Tiles } from '@/components/ui';
+import { C } from '@/constants/theme';
 import { useSession } from '@/ctx';
 import { upload } from '@/lib/api';
-import { DOC_TYPES, ROLE_LABEL, type DocType, type SupplierDetail } from '@/lib/types';
 import type { Books } from '@/lib/books';
-import { inr } from '@/lib/format';
+import { inr, lakhs } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { DOC_TYPES, type DocType, type SupplierDetail } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
-import { usePalette } from '@/lib/use-palette';
 
 export default function Home() {
   const { me } = useSession();
@@ -22,6 +24,7 @@ export default function Home() {
 // ── master supplier ────────────────────────────────────────────────────────
 function SupplierHome() {
   const { token, refresh } = useSession();
+  const { t } = useI18n();
   const { data: s, error, loading, reload } = useLoad<SupplierDetail>('/me/supplier');
   const [busy, setBusy] = useState<DocType | null>(null);
   const [upErr, setUpErr] = useState('');
@@ -38,129 +41,114 @@ function SupplierHome() {
 
   return (
     <Screen onRefresh={onRefresh} refreshing={loading}>
-      <H1>Hello, {s.contact || s.name}</H1>
-      <Muted>{s.name} · {s.code}</Muted>
-      {s.status === 'Pending' ? <Note tone="amber" title="Waiting for approval">Dodla is checking your details and documents. You can start recording farmers and supplies once you are approved. Pull down to check again.</Note> : null}
-      {s.status === 'Rejected' ? <Note tone="bad" title="Registration not approved">{s.history.at(-1)?.note || 'Please contact Dodla for details.'}</Note> : null}
-      {s.status === 'Suspended' ? <Note tone="bad" title="Account on hold">{`You can view your records but cannot add new ones. ${s.history.at(-1)?.note ?? ''} Contact Dodla.`}</Note> : null}
-      {s.status === 'Active' || s.status === 'Suspended' ? <SupplierMoney active={s.status === 'Active'} /> : null}
+      {/* the name and code open My profile (› hint) */}
+      <Pressable onPress={() => router.push('/profile')} accessibilityRole="link" accessibilityHint={t('My profile')} style={st.hello}>
+        <View style={{ flex: 1 }}>
+          <T display w={700} size={24} role="header">{t('Hello')}, {firstName((s.contact || s.name).replace(/^[A-Z]\.\s*/, ''))}</T>
+          <T size={14} color={C.muted} style={{ marginTop: 2 }}>{s.name} · {s.code}</T>
+        </View>
+        <Chev size={22} />
+      </Pressable>
+      {s.status === 'Pending' ? <Note title={t('Waiting for approval')}>{t('Dodla is checking your details and documents. You can start recording farmers and supplies once you are approved.')}</Note> : null}
+      {s.status === 'Rejected' ? <Note tone="bad" title={t('Registration not approved')}>{s.history.at(-1)?.note || t('Please contact Dodla for details.')}</Note> : null}
+      {s.status === 'Suspended' ? <Note title={t('Your account is suspended by Dodla.')}>{`${s.history.filter(h => h.status === 'Suspended').at(-1)?.note ?? ''} ${t('You can view your records, but you cannot add new ones until Dodla reactivates you.')}`.trim()}</Note> : null}
+      {s.status === 'Active' || s.status === 'Suspended' ? <SupplierMoney /> : null}
       {s.status === 'Pending' ? (
-        <Card title="Your documents">
-          <Muted small>{have.size} of {DOC_TYPES.length} added. Dodla checks these before approving you.</Muted>
-          {DOC_TYPES.map(t => <PhotoSlot key={t} title={t} done={have.has(t)} busy={busy !== null} onPicked={u => add(t, u)} />)}
-          {busy ? <Muted small>Uploading {busy}…</Muted> : null}
+        <Card title={t('Your documents')}>
+          <Muted small>{t('{n} of {m} added. Dodla checks these before approving you.', { n: have.size, m: DOC_TYPES.length })}</Muted>
+          {DOC_TYPES.map(d => <PhotoSlot key={d} title={t(d)} done={have.has(d)} busy={busy !== null} onPicked={u => add(d, u)} />)}
           <ErrorBox>{upErr}</ErrorBox>
         </Card>
       ) : null}
     </Screen>
   );
 }
+const firstName = (n: string) => n.trim().split(/\s+/)[0];
 
-// Home card (1 Dec): Received from Dodla − Given to farmers − Own expenses =
-// Dodla funds still with you; then the position with Dodla and any alerts.
-function SupplierMoney({ active }: { active: boolean }) {
-  const c = usePalette();
+// Home shows: funds still with you, Dodla's queries (only when there are any)
+// and Your farmers (HANDOFF 27 Nov; own expenses 1 Dec; lakhs 30 Nov).
+function SupplierMoney() {
   const { t } = useI18n();
   const { data: b, error } = useLoad<Books>('/me/books');
   if (!b) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />;
-  const f = b.fundsInHand, net = b.account.net;
+  const f = b.fundsInHand;
   const clar = b.invoices.filter(i => i.status === 'Clarification needed');
-  const line = (k: string, v: number, sign = '', strong = false) => (
-    <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4, borderTopWidth: strong ? 1 : 0, borderColor: c.line }}>
-      <Text style={{ color: c.ink, fontWeight: strong ? '800' : '500' }}>{sign}{k}</Text>
-      <Text style={{ color: strong && v < 0 ? c.bad : c.ink, fontWeight: strong ? '800' : '600' }}>{inr(v)}</Text>
-    </View>
-  );
   return (
     <>
+      <Hero label={t('Dodla funds still with you')} value={lakhs(f.available)} split={[
+        { k: t('Received from Dodla'), v: lakhs(f.received) },
+        { k: t('Given to farmers'), v: lakhs(f.givenToFarmers) },
+        { k: t('Own expenses'), v: lakhs(f.ownExpenses) },
+      ]} />
       {clar.length ? (
-        <Pressable onPress={() => router.push({ pathname: '/ledger/invoice', params: { id: String(clar[0].id) } })} accessibilityRole="button">
-          <Note tone="amber" title={t('Dodla asked about invoices: {n}', { n: clar.length })}>{`${clar[0].invNo}: ${clar[0].note} ›`}</Note>
+        <Pressable onPress={() => router.push({ pathname: '/ledger/own-list', params: { k: 'supd' } })} accessibilityRole="link">
+          <Note title={t('Dodla asked a question')}>{`${clar[0].invNo}: ${clar[0].note} ›`}</Note>
         </Pressable>
       ) : null}
-      <Card title={t('Dodla funds still with you')}>
-        {line(t('Received from Dodla'), f.received)}
-        {line(t('Given to farmers'), f.givenToFarmers, '− ')}
-        {f.ownExpenses ? line(t('Own expenses'), f.ownExpenses, '− ') : null}
-        {line(t('Dodla funds with you'), f.available, '', true)}
+      <Card title={t('Your farmers')} onTitle={() => router.push('/ledger')}>
+        <KRow k={t('Active farmers')} v={String(b.farmers.count)} first />
+        <KRow k={t('Advances outstanding')} v={inr(b.farmers.advanceOutstanding)} />
+        <KRow k={t('Payable to farmers')} v={inr(b.farmers.payableToFarmers)} />
+        <Pressable onPress={() => router.push('/buys')} accessibilityRole="link" style={({ pressed }) => [st.strow, pressed && { backgroundColor: C.sunk }]}>
+          <T size={15} style={{ flex: 1 }}>{t('Items bought from farmers')}</T>
+          <T w={700} size={15}>{lakhs(b.farmers.valueBought)}</T>
+          <T w={700} color={C.muted} style={{ marginLeft: 8 }}>›</T>
+        </Pressable>
       </Card>
-      <Card title={t('Account with Dodla')}>
-        <Text style={{ color: net > 0 ? c.good : c.ink, fontSize: 20, fontWeight: '800' }}>
-          {Math.abs(net) < 1 ? t('Settled') : net > 0 ? `${t('Dodla owes you')} ${inr(net)}` : `${t('Outstanding to Dodla')} ${inr(-net)}`}
-        </Text>
-        <Muted small>{t('Farmers')}: {b.farmers.count} · {t('Outstanding')} {inr(b.farmers.advanceOutstanding)} · {t('Payable to farmers')} {inr(b.farmers.payableToFarmers)}</Muted>
-      </Card>
-      {active ? (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ flex: 1 }}><Btn small label={t('Pay farmer')} onPress={() => router.push('/ledger/pay')} /></View>
-          <View style={{ flex: 1 }}><Btn small kind="ghost" label={t('Buy from farmer')} onPress={() => router.push('/ledger/buy')} /></View>
-          <View style={{ flex: 1 }}><Btn small kind="ghost" label="＋" onPress={() => router.push('/ledger/add')} /></View>
-        </View>
-      ) : null}
     </>
+  );
+}
+function KRow({ k, v, first }: { k: string; v: string; first?: boolean }) {
+  return (
+    <View style={[st.krow, first && { borderTopWidth: 0 }]}>
+      <T size={15} style={{ flex: 1 }}>{k}</T>
+      <T w={700} size={15}>{v}</T>
+    </View>
   );
 }
 
 // ── Dodla staff ────────────────────────────────────────────────────────────
+interface Position {
+  totals: { disbursed: number; toFarmers: number; ownExpenses: number; available: number };
+  suppliers: { id: number; name: string; available: number; pendingInvoices: number; pendingRepayments: number }[];
+}
+const greeting = () => {
+  const h = new Date(Date.now() + 330 * 60_000).getUTCHours(); // IST
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+};
+
 function StaffHome() {
-  const c = usePalette();
   const { me } = useSession();
-  const { data, error, loading, reload } = useLoad<{ pending: number; active: number; suspended: number; rejected: number }>('/overview/counts');
-  const go = (status: string) => router.push({ pathname: '/suppliers', params: { status } });
-  const tiles: [string, number | undefined, string, string][] = [
-    ['Waiting for approval', data?.pending, 'Pending', c.amber],
-    ['Active suppliers', data?.active, 'Active', c.good],
-    ['On hold', data?.suspended, 'Suspended', c.bad],
-  ];
+  const counts = useLoad<{ pending: number; active: number; suspended: number; farmers: number }>('/overview/counts');
+  const pos = useLoad<Position>('/funds-position');
+  const reload = () => { counts.reload(); pos.reload(); };
+  const c = counts.data, p = pos.data;
+  const waiting = p && c ? c.pending + p.suppliers.reduce((a, x) => a + x.pendingInvoices + x.pendingRepayments, 0) : 0;
   return (
-    <Screen onRefresh={reload} refreshing={loading}>
-      <H1>Hello, {me!.name}</H1>
-      <Muted>Dodla staff · {ROLE_LABEL[me!.role!]}</Muted>
-      <ErrorBox>{error}</ErrorBox>
-      {data && data.pending > 0 ? (
-        <Note tone="amber" title="Needs attention">{`${data.pending} master supplier${data.pending > 1 ? 's are' : ' is'} waiting for approval.`}</Note>
-      ) : null}
-      <View style={s.tiles}>
-        {tiles.map(([label, n, status, color]) => (
-          <Pressable key={status} onPress={() => go(status)} accessibilityRole="button" accessibilityLabel={`${label}: ${n ?? 'loading'}`}
-            style={({ pressed }) => [s.tile, { backgroundColor: c.card, borderColor: c.line, opacity: pressed ? 0.7 : 1 }]}>
-            <Text style={[s.num, { color }]}>{n ?? '–'}</Text>
-            <Text style={{ color: c.muted }}>{label} ›</Text>
-          </Pressable>
-        ))}
-      </View>
-      <StaffFunds />
+    <Screen onRefresh={reload} refreshing={counts.loading || pos.loading} gap={14}>
+      <PageHead big title={`${greeting()}, ${firstName(me!.name)}`}
+        sub={c ? `${c.active + c.suspended} master supplier${c.active + c.suspended === 1 ? '' : 's'} · ${c.farmers} farmer${c.farmers === 1 ? '' : 's'}` : ' '}
+        right={<LinkArrow label="Approvals" count={waiting} onPress={() => router.push('/approvals')} />} />
+      <ErrorBox>{counts.error || pos.error}</ErrorBox>
+      {p ? (
+        <>
+          <Tiles>
+            <Tile label="Funds disbursed" value={lakhs(p.totals.disbursed)} />
+            <Tile label="Available with suppliers" value={lakhs(p.totals.available)} />
+          </Tiles>
+          <ListCard title="Fund position" style={{ paddingBottom: 14 }}>
+            <Table cols={[{ label: 'Master supplier', flex: 2 }, { label: 'Available', right: true }]}
+              rows={p.suppliers.map(x => ({ key: String(x.id), cells: [x.name, lakhs(x.available)], onPress: () => router.push(`/suppliers/${x.id}`) }))}
+              total={['All master suppliers', lakhs(p.totals.available)]} empty="No active master suppliers yet." />
+          </ListCard>
+        </>
+      ) : <Loading />}
     </Screen>
   );
 }
 
-// Funds position across suppliers (web app Funds position) and what waits
-// for Dodla.
-interface Position { totals: { disbursed: number; toFarmers: number; ownExpenses: number; available: number }; suppliers: { pendingInvoices: number; pendingRepayments: number }[] }
-function StaffFunds() {
-  const { data } = useLoad<Position>('/funds-position');
-  if (!data) return <Loading />;
-  const t = data.totals;
-  const inv = data.suppliers.reduce((a, x) => a + x.pendingInvoices, 0), rep = data.suppliers.reduce((a, x) => a + x.pendingRepayments, 0);
-  return (
-    <>
-      {inv || rep ? (
-        <Pressable onPress={() => router.push('/approvals')} accessibilityRole="button">
-          <Note tone="amber" title="Approvals">{[inv ? `${inv} invoice${inv > 1 ? 's' : ''} waiting` : '', rep ? `${rep} repayment${rep > 1 ? 's' : ''} waiting` : ''].filter(Boolean).join(' · ') + ' ›'}</Note>
-        </Pressable>
-      ) : null}
-      <Card title="Funds position · all suppliers">
-        <SumRow k="Funds disbursed" v={t.disbursed} />
-        <SumRow sign="−" k="Distributed to farmers" v={t.toFarmers} />
-        {t.ownExpenses ? <SumRow sign="−" k="Own expenses" v={t.ownExpenses} /> : null}
-        <SumRow k="Available balance" v={t.available} strong />
-      </Card>
-    </>
-  );
-}
-
-const s = StyleSheet.create({
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { flexGrow: 1, flexBasis: '30%', minWidth: 100, borderWidth: 1, borderRadius: 14, padding: 14, gap: 2 },
-  num: { fontSize: 28, fontWeight: '800' },
+const st = StyleSheet.create({
+  hello: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  krow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderTopWidth: 1, borderStyle: 'dashed', borderColor: C.line },
+  strow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, marginTop: 6, borderTopWidth: 1, borderStyle: 'dashed', borderColor: C.line },
 });
