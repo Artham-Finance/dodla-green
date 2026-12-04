@@ -1,8 +1,11 @@
-import { Alert, Platform } from 'react-native';
+// Messages after an action, shown like the prototype's .toast: a dark pill
+// near the bottom of the screen for a few seconds (components/toast.tsx).
+type Listener = (text: string) => void;
+let listener: Listener | null = null;
 
-// A message box on every platform. React Native's Alert does nothing in a
-// browser, so the website uses the browser's own dialog.
+export function onToast(l: Listener | null) { listener = l; }
+
 export function notify(title: string, message?: string) {
-  if (Platform.OS === 'web') globalThis.alert?.(message ? `${title}\n\n${message}` : title);
-  else Alert.alert(title, message);
+  const text = message ? `${title} · ${message}` : title;
+  listener?.(text);
 }

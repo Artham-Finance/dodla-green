@@ -111,7 +111,15 @@ describe('decisions', () => {
   });
   test('overview counts', async () => {
     const c = (await call(ctx, 'GET', '/overview/counts', accts)).json();
-    assert.deepEqual(c, { pending: 0, active: 1, suspended: 0, rejected: 1 });
+    assert.deepEqual(c, { pending: 0, active: 1, suspended: 0, rejected: 1, farmers: 0 });
+  });
+  test('a rejected registration can still be approved, with a note (web app)', async () => {
+    const id = (await call(ctx, 'GET', '/suppliers?status=Rejected', mgmt)).json()[0].id;
+    assert.equal((await call(ctx, 'POST', `/suppliers/${id}/status`, mgmt, { status: 'Active' })).statusCode, 400);
+    assert.equal((await call(ctx, 'POST', `/suppliers/${id}/status`, accts, { status: 'Active', note: 'x' })).statusCode, 403, 'Accounts cannot decide');
+    const r = await call(ctx, 'POST', `/suppliers/${id}/status`, mgmt, { status: 'Active', note: 'Corrected documents received' });
+    assert.equal(r.json().status, 'Active'); assert.equal(r.json().history.at(-1).status, 'Approved');
+    assert.equal((await call(ctx, 'POST', `/suppliers/${id}/status`, mgmt, { status: 'Rejected', note: 'x' })).statusCode, 409, 'an active supplier cannot be rejected');
   });
 });
 

@@ -255,6 +255,53 @@ describe('attachments', () => {
   });
 });
 
+describe('lists for the phone screens', () => {
+  test('purchases: a supplier sees its own with lines and farmer; staff pass supplierId', async () => {
+    const mine = ok(await call(ctx, 'GET', '/purchases', A.token));
+    assert.ok(mine.length > 0);
+    const p = mine[0];
+    assert.equal(typeof p.farmer, 'string'); assert.match(p.farmerCode, /^FM-/);
+    assert.ok(p.lines.length >= 1); assert.equal(p.lines[0].material.length > 0, true);
+    assert.equal(p.value, p.lines.reduce((a: number, l: { value: number }) => a + l.value, 0));
+    assert.ok(mine.every((x: { date: string }, i: number) => i === 0 || mine[i - 1].date >= x.date), 'newest first');
+    assert.deepEqual(ok(await call(ctx, 'GET', `/purchases?supplierId=${A.id}`, accts)).map((x: { id: number }) => x.id), mine.map((x: { id: number }) => x.id));
+    assert.ok(ok(await call(ctx, 'GET', '/purchases', B.token)).every((x: { id: number }) => !mine.some((m: { id: number }) => m.id === x.id)), 'never another supplier’s');
+    assert.equal((await call(ctx, 'GET', '/purchases', accts)).statusCode, 400, 'staff must say which supplier');
+  });
+  test('invoices carry their material lines; counts include farmers', async () => {
+    const inv = ok(await call(ctx, 'GET', `/invoices?supplierId=${A.id}`, accts));
+    assert.ok(inv.length > 0);
+    for (const i of inv) { assert.ok(i.lines.length >= 1); assert.equal(Math.round(i.lines.reduce((a: number, l: { kg: number }) => a + l.kg, 0)), Math.round(i.kg)); }
+    const c = ok(await call(ctx, 'GET', '/overview/counts', mgmt));
+    const all = await Promise.all([A, B].map(s => call(ctx, 'GET', `/farmers?supplierId=${s.id}`, mgmt).then(r => r.json().filter((f: { active: boolean }) => f.active).length)));
+    assert.ok(c.farmers >= all.reduce((a, n) => a + n, 0));
+  });
+});
+
+describe('scanned entries and inactive farmers', () => {
+  test('a purchase or invoice filled from a scan is marked scanned; typed ones are not', async () => {
+    const fid = (await addFarmer('Scan Farmer', '9876500170')).id;
+    const typed = ok(await buy(fid, 1000, '2026-11-25'), 201);
+    const scanned = ok(await call(ctx, 'POST', `/farmers/${fid}/purchases`, A.token, { date: '2026-11-26', scanned: true, lines: [{ materialId: 'fresh', qty: 1, unit: 'MT', rate: 1000, value: 1000 }] }), 201);
+    const page = ok(await call(ctx, 'GET', `/farmers/${fid}`, A.token));
+    const by = (id: number) => page.purchases.find((p: { id: number }) => p.id === id);
+    assert.equal(by(typed.id).scanned, false); assert.equal(by(scanned.id).scanned, true);
+    assert.equal(ok(await call(ctx, 'GET', '/purchases', A.token)).find((p: { id: number }) => p.id === scanned.id).scanned, true);
+    const inv = ok(await call(ctx, 'POST', '/invoices', A.token, { invNo: 'SCAN/1', scanned: true, lines: [{ materialId: 'fresh', qty: 1, unit: 'kg', value: 10 }] }), 201);
+    assert.equal(ok(await call(ctx, 'GET', `/invoices/${inv.id}`, A.token)).scanned, true);
+    assert.equal(ok(await call(ctx, 'GET', `/invoices?supplierId=${A.id}`, accts)).find((i: { id: number }) => i.id === inv.id).scanned, true);
+  });
+  test('Mark inactive / Reactivate: own farmers only; records stay', async () => {
+    const fid = (await addFarmer('Pause Farmer', '9876500171')).id;
+    const r = ok(await call(ctx, 'POST', `/farmers/${fid}/active`, A.token, { active: false }));
+    assert.deepEqual(r.message, { code: '{f} marked inactive. Past records are unchanged.', params: { f: 'Pause Farmer' } });
+    assert.equal(ok(await call(ctx, 'GET', `/farmers/${fid}`, A.token)).farmer.active, false);
+    assert.equal((await call(ctx, 'POST', `/farmers/${fid}/active`, B.token, { active: true })).statusCode, 404, 'another supplier’s farmer');
+    assert.equal((await call(ctx, 'POST', `/farmers/${fid}/active`, accts, { active: true })).statusCode, 403, 'staff do not change a supplier’s farmers');
+    assert.equal(ok(await call(ctx, 'POST', `/farmers/${fid}/active`, A.token, { active: true })).active, true);
+  });
+});
+
 describe('concurrency', () => {
   test('two payments at once cannot together exceed the funds in hand', async () => {
     const C = await supplier('race.supplier', '9000000150');

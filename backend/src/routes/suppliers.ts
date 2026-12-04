@@ -80,7 +80,7 @@ const TRANSITIONS: Record<Status, Partial<Record<Status, string>>> = {
   Pending: { Active: 'Approved', Rejected: 'Rejected' },
   Active: { Suspended: 'Suspended' },
   Suspended: { Active: 'Reactivated' },
-  Rejected: {},
+  Rejected: { Active: 'Approved' }, // web app: a rejected registration can still be approved, with a note
 };
 
 // registerLimit: self-registrations per IP per minute.
@@ -116,7 +116,9 @@ export function supplierRoutes(app: FastifyInstance, db: Db, registerLimit: numb
   app.get('/overview/counts', { preHandler: staffOnly(db) }, async () => {
     const rows = (await db.query(`select status, count(*)::int n from suppliers group by status`)).rows;
     const by = Object.fromEntries(rows.map(r => [r.status, r.n]));
-    return { pending: by.Pending ?? 0, active: by.Active ?? 0, suspended: by.Suspended ?? 0, rejected: by.Rejected ?? 0 };
+    // farmers under active or suspended master suppliers (staff phone Home line)
+    const farmers = (await db.query(`select count(*)::int n from farmers f join suppliers s on s.id = f.supplier_id where f.active and s.status in ('Active', 'Suspended')`)).rows[0].n;
+    return { pending: by.Pending ?? 0, active: by.Active ?? 0, suspended: by.Suspended ?? 0, rejected: by.Rejected ?? 0, farmers };
   });
 
   const IdP = z.object({ id: z.coerce.number().int().positive() });

@@ -1,10 +1,7 @@
 import { Stack } from 'expo-router';
+import { C } from '@/constants/theme';
 
-export default function ApprovalsStack() {
-  return (
-    <Stack>
-      <Stack.Screen name="index" options={{ title: 'Approvals' }} />
-      <Stack.Screen name="invoice/[id]" options={{ title: 'Invoice' }} />
-    </Stack>
-  );
+// Pages draw their own "‹ Back" and title, as in the prototype.
+export default function Layout() {
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />;
 }

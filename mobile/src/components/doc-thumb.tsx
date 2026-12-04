@@ -1,48 +1,99 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Icon, T } from '@/components/ui';
+import { C } from '@/constants/theme';
 import { useSession } from '@/ctx';
 import { API_BASE } from '@/lib/api';
 import type { SupplierDetail } from '@/lib/types';
-import { usePalette } from '@/lib/use-palette';
+import { useLoad } from '@/lib/use-load';
 
 type Doc = NonNullable<SupplierDetail['documents']>[number];
 
-// A KYC document: a thumbnail (photos) or a tile (PDF). Tapping a photo opens
-// it full screen. Images are fetched with the session token; the server
-// answers only the owner or staff allowed to see documents, and sends
-// `cache-control: private, no-store`.
+// Files are fetched with the session token; the server answers only the owner
+// or staff allowed to see them, and sends `cache-control: private, no-store`.
+function useSource(path: string, key: string) {
+  const { token } = useSession();
+  return { uri: `${API_BASE}${path}`, headers: { authorization: `Bearer ${token}` }, cacheKey: key };
+}
+
+// On the website a PDF opens in a new tab (fetched with the token first).
+async function openPdfOnWeb(url: string, token: string | null) {
+  if (Platform.OS !== 'web') return;
+  const r = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+  const href = URL.createObjectURL(await r.blob());
+  window.open(href, '_blank');
+}
+
+function Viewer({ open, onClose, source, label }: { open: boolean; onClose: () => void; source: ReturnType<typeof useSource>; label: string }) {
+  return (
+    <Modal visible={open} animationType="fade" onRequestClose={onClose} presentationStyle="fullScreen">
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}>
+        <Image source={source} style={{ flex: 1 }} contentFit="contain" cachePolicy="memory" />
+        <View style={{ padding: 12 }}>
+          <Pressable onPress={onClose} accessibilityRole="button" style={s.close}>
+            <T w={700} size={16} color="#fff">Close · {label}</T>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+// A KYC document as the prototype shows it on a phone: a plain button with a
+// document icon and its name; a photo opens full screen.
 export function DocThumb({ doc }: { doc: Doc }) {
-  const c = usePalette();
   const { token } = useSession();
   const [open, setOpen] = useState(false);
-  const source = { uri: `${API_BASE}/documents/${doc.id}`, headers: { authorization: `Bearer ${token}` }, cacheKey: `doc-${doc.id}` };
+  const source = useSource(`/documents/${doc.id}`, `doc-${doc.id}`);
   const isPdf = doc.mime === 'application/pdf';
+  const canOpen = !isPdf || Platform.OS === 'web';
+  const label = doc.type === 'Cancelled cheque or ID proof' ? 'Cancelled cheque' : doc.type;
   return (
     <>
-      <Pressable onPress={() => !isPdf && setOpen(true)} accessibilityRole={isPdf ? 'text' : 'imagebutton'} accessibilityLabel={`${doc.type}${isPdf ? ', PDF' : ', open photo'}`}
-        style={[s.tile, { borderColor: c.line, backgroundColor: c.sunk }]}>
-        {isPdf ? <Text style={{ color: c.muted, fontWeight: '700' }}>PDF</Text> : <Image source={source} style={s.img} contentFit="cover" cachePolicy="memory" />}
-        <Text style={[s.cap, { color: c.ink }]} numberOfLines={2}>{doc.type}</Text>
+      <Pressable disabled={!canOpen} onPress={() => (isPdf ? openPdfOnWeb(source.uri, token) : setOpen(true))} accessibilityRole="button" accessibilityLabel={`${doc.type}${isPdf ? ', PDF' : ''}`}
+        style={({ pressed }) => [s.btn, pressed && { backgroundColor: C.sunk }]}>
+        <Icon name="doc" size={16} color={C.ink} />
+        <T w={600} size={15.5}>{label}</T>
       </Pressable>
-      <Modal visible={open} animationType="fade" onRequestClose={() => setOpen(false)} presentationStyle="fullScreen">
-        <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}>
-          <Image source={source} style={{ flex: 1 }} contentFit="contain" cachePolicy="memory" />
-          <View style={{ padding: 12 }}>
-            <Pressable onPress={() => setOpen(false)} accessibilityRole="button" style={s.close}>
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>Close · {doc.type}</Text>
-            </Pressable>
-          </View>
-        </SafeAreaView>
-      </Modal>
+      <Viewer open={open} onClose={() => setOpen(false)} source={source} label={doc.type} />
+    </>
+  );
+}
+
+// Photos attached to a record (invoice copy, payment proof): shown like the
+// prototype's .thumb, full width; tap for full screen.
+type Att = { id: number; mime: string };
+export function Attachments({ type, id, label }: { type: 'invoice' | 'fund' | 'supplier_repayment'; id: number; label: string }) {
+  const { data } = useLoad<Att[]>(`/attachments/${type}/${id}`);
+  if (!data?.length) return null;
+  return <>{data.map(a => <AttImage key={a.id} a={a} label={label} />)}</>;
+}
+function AttImage({ a, label }: { a: Att; label: string }) {
+  const { token } = useSession();
+  const [open, setOpen] = useState(false);
+  const source = useSource(`/files/${a.id}`, `file-${a.id}`);
+  if (a.mime === 'application/pdf') {
+    return (
+      <Pressable disabled={Platform.OS !== 'web'} onPress={() => openPdfOnWeb(source.uri, token)} accessibilityRole="button" style={({ pressed }) => [s.btn, pressed && { backgroundColor: C.sunk }]}>
+        <Icon name="doc" size={16} color={C.ink} /><T w={600} size={15.5}>{label} (PDF)</T>
+      </Pressable>
+    );
+  }
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="imagebutton" accessibilityLabel={label} style={s.thumb}>
+        <Image source={source} style={{ width: '100%', height: 260 }} contentFit="contain" cachePolicy="memory" />
+      </Pressable>
+      <Viewer open={open} onClose={() => setOpen(false)} source={source} label={label} />
     </>
   );
 }
 
 const s = StyleSheet.create({
-  tile: { width: 104, borderWidth: 1, borderRadius: 10, padding: 6, gap: 4, alignItems: 'center', minHeight: 110, justifyContent: 'center' },
-  img: { width: 90, height: 70, borderRadius: 6 },
-  cap: { fontSize: 11, textAlign: 'center' },
+  btn: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14, alignSelf: 'flex-start' },
+  thumb: { borderWidth: 1, borderColor: C.line, borderRadius: 12, backgroundColor: C.card, overflow: 'hidden' },
   close: { alignItems: 'center', padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#666' },
 });

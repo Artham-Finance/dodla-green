@@ -60,6 +60,37 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
     return rows.map(f => { const l = led(Number(f.id)); return { ...farmerView(f), outstanding: l.outstanding, payable: l.payable, kgSupplied: l.supKg }; });
   });
 
+  // ── every purchase from the supplier's farmers, with lines (web app sBuys:
+  //    "Items bought from farmers"); staff pass ?supplierId= ──
+  app.get('/purchases', { preHandler: signedIn }, async req => {
+    const p = req.principal!;
+    const sid = p.kind === 'supplier' ? p.id : z.coerce.number().int().positive().parse((req.query as { supplierId?: string }).supplierId);
+    const [pur, lines] = await Promise.all([
+      db.query(`select p.id, p.date, p.value, p.kg, p.remarks, p.scanned, f.id as "farmerId", f.name as farmer, f.code as "farmerCode"
+                  from purchases p join farmers f on f.id = p.farmer_id where p.supplier_id = $1 order by p.date desc, p.created_at desc`, [sid]).then(r => r.rows),
+      db.query(`select l.purchase_id, l.material_id as "materialId", m.en as material, l.qty, l.unit, l.kg, l.rate, l.value
+                  from purchase_lines l join purchases p on p.id = l.purchase_id join materials m on m.id = l.material_id where p.supplier_id = $1 order by l.id`, [sid]).then(r => r.rows),
+    ]);
+    const by = new Map<string, any[]>();
+    for (const { purchase_id, ...l } of lines) { const k = String(purchase_id); if (!by.has(k)) by.set(k, []); by.get(k)!.push(l); }
+    return pur.map(r => ({ ...r, id: Number(r.id), farmerId: Number(r.farmerId), lines: by.get(String(r.id)) ?? [] }));
+  });
+
+  // ── Mark inactive / Reactivate (web app fActive). Past records are kept;
+  //    an inactive farmer drops out of the pickers for new entries. ──
+  app.post('/farmers/:id/active', { preHandler: signedIn }, async (req, reply) => {
+    const sid = mySupplierId(req), { id } = Id.parse(req.params);
+    const b = z.object({ active: z.boolean() }).safeParse(req.body);
+    if (!b.success) fail(400, 'Choose active or inactive.');
+    const f = await tx(db, async c => {
+      await lockActiveSupplier(c, sid);
+      const f = (await c.query('update farmers set active = $1 where id = $2 and supplier_id = $3 returning name', [b.data.active, id, sid])).rows[0];
+      if (!f) fail(404, 'Farmer not found.');
+      return f;
+    });
+    return reply.send({ active: b.data.active, message: { code: b.data.active ? '{f} reactivated' : '{f} marked inactive. Past records are unchanged.', params: { f: f.name } } });
+  });
+
   // ── add a farmer (web app sFarmer, 1 Dec rules: mobile is the ID) ──
   const NewFarmer = z.object({
     mobile: z.string(), name: z.string().transform(s => s.replace(/\s+/g, ' ').trim()),
@@ -102,7 +133,7 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
       q('select id, date, amount, mode, purpose, remarks, by_name as "by", created_at as "at" from farmer_advances where farmer_id = $1 order by date desc, created_at desc'),
       q('select id, date, amount, mode, remarks, by_name as "by", created_at as "at" from farmer_payments where farmer_id = $1 order by date desc, created_at desc'),
       q('select id, date, amount, mode, remarks, by_name as "by", created_at as "at" from farmer_repayments where farmer_id = $1 order by date desc, created_at desc'),
-      q('select id, date, value, kg, remarks, by_name as "by", created_at as "at", edited_by as "editedBy", edited_at as "editedAt" from purchases where farmer_id = $1 order by date desc, created_at desc'),
+      q('select id, date, value, kg, remarks, scanned, by_name as "by", created_at as "at", edited_by as "editedBy", edited_at as "editedAt" from purchases where farmer_id = $1 order by date desc, created_at desc'),
       q(`select l.purchase_id, l.material_id as "materialId", m.en as material, l.qty, l.unit, l.kg, l.rate, l.value
            from purchase_lines l join purchases p on p.id = l.purchase_id join materials m on m.id = l.material_id where p.farmer_id = $1 order by l.id`),
       q(`select e.entry_kind, e.entry_id, e.by_name as "by", e.at, e.from_amount as "fromAmount", e.to_amount as "toAmount", e.from_date as "fromDate", e.to_date as "toDate", e.from_mode as "fromMode", e.to_mode as "toMode", e.note
@@ -156,7 +187,7 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
   });
 
   // ── Buy from farmer (multi-material lines) ──
-  const Purchase = z.object({ date: Day.optional(), lines: Lines, remarks: opt });
+  const Purchase = z.object({ date: Day.optional(), lines: Lines, remarks: opt, scanned: z.boolean().default(false) });
   app.post('/farmers/:id/purchases', { preHandler: signedIn }, async (req, reply) => {
     const sid = mySupplierId(req), { id } = Id.parse(req.params);
     const b = Purchase.safeParse(req.body);
@@ -167,8 +198,8 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
       const lines = await linesWithKg(c, b.data.lines);
       const value = round2(lines.reduce((a, l) => a + l.value, 0)), kg = round3(lines.reduce((a, l) => a + l.kg, 0));
       const before = await farmerLedger(c, id), bal = before.outstanding - before.payable, recovered = Math.min(value, Math.max(bal, 0));
-      const p = (await c.query(`insert into purchases (supplier_id, farmer_id, date, value, kg, remarks, by_name) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-        [sid, id, b.data.date ?? todayIST(), value, kg, b.data.remarks, s.contact || s.name])).rows[0];
+      const p = (await c.query(`insert into purchases (supplier_id, farmer_id, date, value, kg, remarks, by_name, scanned) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
+        [sid, id, b.data.date ?? todayIST(), value, kg, b.data.remarks, s.contact || s.name, b.data.scanned])).rows[0];
       for (const l of lines) await c.query(`insert into purchase_lines (purchase_id, material_id, qty, unit, kg, rate, value) values ($1,$2,$3,$4,$5,$6,$7)`, [p.id, l.materialId, l.qty, l.unit, l.kg, l.rate, l.value]);
       return { id: Number(p.id), f, value, kg, recovered: round2(recovered), statement: statementView(await farmerLedger(c, id)) };
     });

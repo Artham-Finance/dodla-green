@@ -1,11 +1,7 @@
 import { Stack } from 'expo-router';
+import { C } from '@/constants/theme';
 
-export default function AccountStack() {
-  return (
-    <Stack>
-      <Stack.Screen name="index" options={{ title: 'Account' }} />
-      <Stack.Screen name="users" options={{ title: 'Dodla users' }} />
-      <Stack.Screen name="masters" options={{ title: 'Master lists' }} />
-    </Stack>
-  );
+// Pages draw their own "‹ Back" and title, as in the prototype.
+export default function Layout() {
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />;
 }
