@@ -91,7 +91,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
       q.query(`select l.material_id as "materialId", m.en as material, l.qty, l.unit, l.kg, l.rate, l.value from invoice_lines l join materials m on m.id = l.material_id where l.invoice_id = $1 order by l.id`, [id]).then(r => r.rows),
       q.query(`select status, by_name as "by", at, note from invoice_history where invoice_id = $1 order by at, id`, [id]).then(r => r.rows),
     ]);
-    return { id, supplierId: Number(i.supplier_id), supplier: i.supplier, supplierCode: i.supplier_code, invNo: i.inv_no, date: i.date, total: i.total, kg: i.kg, status: i.status, acceptedKg: i.accepted_kg, acceptedValue: i.accepted_value, note: i.note, remarks: i.remarks, lines, history: hist };
+    return { id, supplierId: Number(i.supplier_id), supplier: i.supplier, supplierCode: i.supplier_code, invNo: i.inv_no, date: i.date, total: i.total, kg: i.kg, status: i.status, acceptedKg: i.accepted_kg, acceptedValue: i.accepted_value, note: i.note, remarks: i.remarks, scanned: i.scanned, lines, history: hist };
   };
   const visible = <T extends { supplierId: number }>(req: FastifyRequest, inv: T | null): T => {
     const p = req.principal!;
@@ -108,7 +108,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
   app.get('/invoices', { preHandler: staffOnly(db) }, async req => {
     const q = z.object({ status: z.enum(['Submitted', 'Clarification needed', 'Accepted', 'Rejected']).optional(), supplierId: z.coerce.number().int().positive().optional() }).parse(req.query);
     const rows = (await db.query(
-      `select i.id, i.inv_no as "invNo", i.date, i.total, i.kg, i.status, i.accepted_value as "acceptedValue", s.id as "supplierId", s.name as supplier
+      `select i.id, i.inv_no as "invNo", i.date, i.total, i.kg, i.status, i.accepted_kg as "acceptedKg", i.accepted_value as "acceptedValue", i.scanned, s.id as "supplierId", s.name as supplier
          from invoices i join suppliers s on s.id = i.supplier_id
         where ($1::text is null or i.status = $1) and ($2::bigint is null or i.supplier_id = $2)
         order by case i.status when 'Submitted' then 0 when 'Clarification needed' then 1 else 2 end, i.date desc`, [q.status ?? null, q.supplierId ?? null])).rows;
@@ -122,7 +122,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
   });
   app.get('/invoices/:id', { preHandler: signedIn }, async req => visible(req, await invView(db, Id.parse(req.params).id)));
 
-  const NewInv = z.object({ invNo: z.string().trim().max(60), date: Day.optional(), lines: Lines, remarks: opt });
+  const NewInv = z.object({ invNo: z.string().trim().max(60), date: Day.optional(), lines: Lines, remarks: opt, scanned: z.boolean().default(false) });
   const linesErr = (e: z.ZodError) => (e.issues.some(i => i.path.includes('value')) ? 'Enter the value.' : e.issues.some(i => i.path[0] === 'invNo') ? 'Enter the invoice number.' : 'Enter the quantity.');
   app.post('/invoices', { preHandler: signedIn }, async (req, reply) => {
     const sid = mySupplierId(req);
@@ -134,8 +134,8 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
       if (await dupNo(c, sid, b.data.invNo)) fail(409, 'You have already submitted invoice {n}.', { n: b.data.invNo });
       const lines = await linesWithKg(c, b.data.lines);
       const total = round2(lines.reduce((a, l) => a + l.value, 0)), kg = round3(lines.reduce((a, l) => a + l.kg, 0));
-      const i = (await c.query(`insert into invoices (supplier_id, inv_no, date, total, kg, remarks) values ($1,$2,$3,$4,$5,$6) returning id`,
-        [sid, b.data.invNo, b.data.date ?? todayIST(), total, kg, b.data.remarks])).rows[0];
+      const i = (await c.query(`insert into invoices (supplier_id, inv_no, date, total, kg, remarks, scanned) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
+        [sid, b.data.invNo, b.data.date ?? todayIST(), total, kg, b.data.remarks, b.data.scanned])).rows[0];
       await writeLines(c, Number(i.id), lines);
       await c.query(`insert into invoice_history (invoice_id, status, by_name) values ($1, 'Submitted', $2)`, [i.id, s.contact || s.name]);
       return Number(i.id);
@@ -279,7 +279,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
   app.get('/dodla-repayments', { preHandler: staffOnly(db) }, async req => {
     const st = z.object({ status: z.enum(['Submitted', 'Approved', 'Rejected']).optional() }).parse(req.query).status;
     const rows = (await db.query(
-      `select r.id, r.date, r.amount, r.mode, r.utr, r.status, r.note, s.id as "supplierId", s.name as supplier
+      `select r.id, r.date, r.amount, r.mode, r.utr, r.status, r.note, r.by_name as "by", r.created_at as "at", s.id as "supplierId", s.name as supplier
          from supplier_repayments r join suppliers s on s.id = r.supplier_id where ($1::text is null or r.status = $1) order by r.status = 'Submitted' desc, r.date desc`, [st ?? null])).rows;
     return rows.map(r => ({ ...r, id: Number(r.id), supplierId: Number(r.supplierId) }));
   });
