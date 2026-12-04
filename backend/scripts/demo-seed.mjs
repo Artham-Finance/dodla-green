@@ -41,8 +41,7 @@ for (const s of SUPS) {
   const r = await call('POST', '/suppliers', mgmt, sup(s));
   S[s.key] = { id: r.id, token: await login('supplier', s.login) };
 }
-// a self-registered supplier waiting for approval
-await call('POST', '/suppliers/register', null, sup({ name: 'Duggirala Agro', contact: 'V. Rao', mobile: '9842011104', district: 'Guntur', state: 'Andhra Pradesh', login: 'duggirala.agro' }));
+// (no self-registered supplier: public registration was removed on 4 Dec 2026)
 
 const fund = (k, amount, date) => call('POST', '/funds', accts, { supplierId: S[k].id, kind: 'advance', amount, utr: `UTR${k.toUpperCase()}${date.replace(/-/g, '')}`, date, purpose: 'Working capital' });
 const FARMERS = {
@@ -111,4 +110,4 @@ for (const [i, a] of [[0, 90000], [1, 80000], [2, 82000], [3, 50000], [4, 30000]
 await buy('ero', 0, '2026-10-20', [['fresh', 2.5, 31]]);
 await call('POST', `/suppliers/${S.ero.id}/status`, mgmt, { status: 'Suspended', note: 'GST return pending' });
 
-console.log('demo data ready. Staff: anand.r (Admin), priya.s, ravi.k. Suppliers: murugan.traders, lakshmi.agro, godavari.tc, erode.spice (suspended), duggirala.agro (waiting). Password:', PW === 'demo-password-1' ? 'demo-password-1' : '(DEMO_PASSWORD)');
+console.log('demo data ready. Staff: anand.r (Admin), priya.s, ravi.k. Suppliers: murugan.traders, lakshmi.agro, godavari.tc, erode.spice (suspended). Password:', PW === 'demo-password-1' ? 'demo-password-1' : '(DEMO_PASSWORD)');

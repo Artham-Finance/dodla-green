@@ -8,12 +8,12 @@
     "scheme": "dodlagreen",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "app.artham.dodlagreen"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E1EDE3",
+        "backgroundColor": "#1F361C",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
