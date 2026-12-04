@@ -6,28 +6,32 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { DateField } from '@/components/date-field';
-import { LinesEditor, blankLine, lineTotals, linesBody, type LineDraft } from '@/components/lines-editor';
-import { AttachBox, FormPage, Timeline } from '@/components/sup/parts';
+import { LinesEditor, blankLine, lineTotals, linesBody, type LineDraft, type LineField } from '@/components/lines-editor';
+import { FormPage } from '@/components/sup/parts';
+import { OcrCheck, ScanBox } from '@/components/sup/scan';
 import { LineTable } from '@/components/sup/sheets';
-import { Btn, Card, ErrorBox, Field, Loading, Note, StatusBadge } from '@/components/ui';
+import { Btn, ErrorBox, Field, FILLED, Loading, Note, StatusBadge } from '@/components/ui';
+import { MONO } from '@/constants/theme';
 import { useSession } from '@/ctx';
 import { api } from '@/lib/api';
 import type { InvoiceDetail } from '@/lib/books';
-import { fdTime, inr, todayIST } from '@/lib/format';
+import { inr, todayIST } from '@/lib/format';
+import { filledCount, parseInvoice } from '@/lib/ocr-parse';
 import { useI18n } from '@/lib/i18n';
 import type { Masters } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
 import { useSubmit } from '@/lib/use-submit';
 
 export default function Invoice() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const { token, me } = useSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { data: masters } = useLoad<Masters>('/masters');
   const [inv, setInv] = useState<InvoiceDetail | null>(null);
   const [invNo, setInvNo] = useState(''), [date, setDate] = useState(todayIST()), [remarks, setRemarks] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([blankLine()]), [doc, setDoc] = useState<string | null>(null);
-  const { submit, busy, error } = useSubmit();
+  const [filled, setFilled] = useState<Set<string>>(new Set()), [scanned, setScanned] = useState(false), [checked, setChecked] = useState(false);
+  const { submit, busy, error, setError } = useSubmit();
 
   useEffect(() => {
     if (!id) return;
@@ -51,23 +55,41 @@ export default function Invoice() {
       <StatusBadge status={inv.status} />
       <LineTable lines={inv.lines} />
       {inv.note ? <Note title={t('Dodla says:')}>{inv.note}</Note> : null}
-      <Card title={t('History')}><Timeline items={inv.history.map(h => ({ title: t(h.status), by: h.by, note: h.note, at: fdTime(h.at, lang) }))} /></Card>
     </FormPage>
   );
 
+  // fill the form from the invoice's text (web app fillFrom 'inv')
+  const onRead = (text: string) => {
+    const r = parseInvoice(text), fl = new Set<string>();
+    if (r.invNo) { setInvNo(r.invNo); fl.add('invNo'); }
+    if (r.date) { setDate(r.date); fl.add('date'); }
+    if (r.material && masters.materials.some(m => m.id === r.material && m.active)) fl.add('materialId'); else delete r.material;
+    if (r.qty) { fl.add('qty'); fl.add('unit'); }
+    if (r.value) fl.add('value');
+    setLines(ls => ls.map((l, i) => (i ? l : { ...l, materialId: r.material ?? l.materialId, qty: r.qty ? String(r.qty) : l.qty, unit: r.unit ?? l.unit, value: r.value ? String(r.value) : l.value, manual: r.value ? true : l.manual })));
+    setFilled(fl);
+    const n = filledCount(r);
+    if (n) { setScanned(true); setChecked(false); }
+    return n;
+  };
   const body = { invNo: invNo.trim(), date, lines: linesBody(lines), remarks: remarks || undefined };
+  const save = () => {
+    if (scanned && !checked) return setError(t('Tick the box to confirm you checked the details read from the document.'));
+    return inv
+      ? submit(`/invoices/${inv.id}`, body, { method: 'PATCH', done: () => t('Invoice {n} updated ({a})', { n: body.invNo, a: inr(lineTotals(lines).value) }) })
+      : submit('/invoices', { ...body, scanned }, { attach: { type: 'invoice', uri: doc } });
+  };
   return (
     <FormPage title={title} intro={intro}>
-      {!inv ? <AttachBox title={t('Attach invoice')} sub={t('Photo or scan')} uri={doc} onPicked={setDoc} /> : null}
-      <Field label={t('Invoice no.')} value={invNo} onChangeText={setInvNo} autoCapitalize="characters" autoCorrect={false} />
-      <DateField label={t('Invoice date')} value={date} onChange={setDate} max={todayIST()} />
-      <LinesEditor lines={lines} onChange={setLines} materials={masters.materials} />
+      {!inv ? <ScanBox kind="inv" uri={doc} onPicked={setDoc} onRead={onRead} /> : null}
+      <Field label={t('Invoice no.')} value={invNo} onChangeText={setInvNo} autoCapitalize="characters" autoCorrect={false} style={[{ fontFamily: MONO }, filled.has('invNo') && FILLED]} />
+      <DateField label={t('Invoice date')} value={date} onChange={setDate} max={todayIST()} filled={filled.has('date')} />
+      <LinesEditor lines={lines} onChange={setLines} materials={masters.materials} filled={filled as Set<LineField>} />
       <Field label={clar ? t('Your reply') : t('Remarks')} optional={clar ? undefined : t('optional')} value={remarks} onChangeText={setRemarks} />
+      {scanned ? <OcrCheck checked={checked} onChange={v => { setChecked(v); setError(""); }} /> : null}
       <ErrorBox>{error}</ErrorBox>
       <Btn label={clar ? t('Resend to Dodla') : inv ? t('Save changes') : t('Submit to Dodla')} busy={busy} disabled={!lineTotals(lines).value}
-        onPress={() => (inv
-          ? submit(`/invoices/${inv.id}`, body, { method: 'PATCH', done: () => t('Invoice {n} updated ({a})', { n: body.invNo, a: inr(lineTotals(lines).value) }) })
-          : submit('/invoices', body, { attach: { type: 'invoice', uri: doc } }))} />
+        onPress={save} />
     </FormPage>
   );
 }

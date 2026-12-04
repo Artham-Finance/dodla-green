@@ -9,6 +9,7 @@ import { addMonths, lakhs, mmy, monthOf, qty, todayIST } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import type { SupplierDetail } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
+import { SuspendNote } from '@/components/sup/status';
 
 export default function Buys() {
   const { t, lang } = useI18n();
@@ -23,6 +24,7 @@ export default function Buys() {
   });
   return (
     <Screen onRefresh={reload} refreshing={loading}>
+      <SuspendNote />
       <Back onPress={() => router.back()} />
       <PageHead title={t('Items bought from farmers')} sub={s ? s.tradeName || s.name : ' '} />
       <BuyPicks mat={f.mat} farm={f.farm} set={f.set} />

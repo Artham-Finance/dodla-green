@@ -8,7 +8,7 @@ import { T } from '@/components/ui';
 import { C } from '@/constants/theme';
 import type { Line } from '@/lib/books';
 
-export interface InvRow { id: number; invNo: string; date: string; total: number; kg: number; status: string; acceptedValue: number; supplierId: number; supplier: string; lines: Line[] }
+export interface InvRow { id: number; invNo: string; date: string; total: number; kg: number; status: string; acceptedValue: number; acceptedKg?: number; scanned?: boolean; supplierId: number; supplier: string; lines: Line[] }
 export interface LiveSup { id: number; code: string; name: string; status: string }
 
 /** kg supplied and invoice value in a month (invoices not rejected), for one supplier or all */

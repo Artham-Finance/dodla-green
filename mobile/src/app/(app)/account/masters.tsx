@@ -28,7 +28,7 @@ export default function MasterLists() {
   if (!can(me, 'master')) return <Screen><Note tone="bad" title="Admin only">Only an Admin changes the master lists.</Note></Screen>;
   return (
     <Screen onRefresh={reload} refreshing={loading && !!data} gap={14}>
-      <Back label="Settings" onPress={() => goBack('/account')} />
+      <Back onPress={() => goBack('/')} />
       <PageHead title="Masters" sub="Lists used across the app. Rename changes the name everywhere, past records included. Turning a category off hides it from new entries; past records keep it." />
       <ErrorBox>{error}</ErrorBox>
       {!data ? <Loading /> : LISTS.map(l => <ListCard key={l.path} def={l} items={l.items(data)} onChanged={reload} />)}

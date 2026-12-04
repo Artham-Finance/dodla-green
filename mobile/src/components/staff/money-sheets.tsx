@@ -14,7 +14,7 @@ import { notify } from '@/lib/notify';
 import { can } from '@/lib/perm';
 import { useLoad } from '@/lib/use-load';
 
-export interface Rep { id: number; supplierId: number; supplier: string; date: string; amount: number; mode: string; utr?: string | null; status: string; note?: string | null }
+export interface Rep { id: number; supplierId: number; supplier: string; date: string; amount: number; mode: string; utr?: string | null; status: string; note?: string | null; by?: string | null; at?: string | null }
 
 const mono = (v?: string | null) => <T key="m" mono w={500} size={14}>{v || '—'}</T>;
 
@@ -40,7 +40,7 @@ function RepOpen({ r, onClose, onDone }: { r: Rep; onClose: () => void; onDone?:
       <KVGrid rows={[
         ['Payment mode', r.mode],
         ['Reference / UTR', mono(r.utr)],
-        ['Recorded by', full?.by ? `${full.by}${full.at ? ' · ' + fdt(full.at) : ''}` : '—'],
+        ['Recorded by', (r.by ?? full?.by) ? `${r.by ?? full?.by}${(r.at ?? full?.at) ? ' · ' + fdt((r.at ?? full?.at)!) : ''}` : '—'],
         ['Supplier position now', b ? posText(b.account.net) : '…'],
         r.note ? ['Note', r.note] : null,
       ]} />

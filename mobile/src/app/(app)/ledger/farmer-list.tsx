@@ -7,6 +7,7 @@ import { useSession } from '@/ctx';
 import type { FarmerPage } from '@/lib/books';
 import { useI18n } from '@/lib/i18n';
 import { useLoad } from '@/lib/use-load';
+import { SuspendNote } from '@/components/sup/status';
 
 export default function FarmerList() {
   const { t } = useI18n();
@@ -16,6 +17,7 @@ export default function FarmerList() {
   const { data: d, error, reload, loading } = useLoad<FarmerPage>(`/farmers/${p.id}`);
   return (
     <Screen onRefresh={reload} refreshing={loading}>
+      <SuspendNote />
       <Back onPress={() => router.back()} />
       <PageHead title={t(FLIST[k])} sub={d ? `${d.farmer.name} · ${d.farmer.code}` : ' '} />
       {d ? <Card><FarmerListTable d={d} k={k} canEdit={me?.status === 'Active'} /></Card> : error ? <ErrorBox>{error}</ErrorBox> : <Loading />}

@@ -15,14 +15,13 @@ import { useLoad } from '@/lib/use-load';
 
 export default function Approvals() {
   const sub = useLoad<InvRow[]>('/invoices?status=Submitted');
-  const clar = useLoad<InvRow[]>('/invoices?status=Clarification%20needed');
   const reps = useLoad<Rep[]>('/dodla-repayments?status=Submitted');
   const sups = useLoad<SupplierSummary[]>('/suppliers?status=Pending');
   const [inv, setInv] = useState<number | null>(null);
   const [rep, setRep] = useState<Rep | null>(null);
-  const reload = () => { sub.reload(); clar.reload(); reps.reload(); sups.reload(); };
-  const ready = sub.data && clar.data && reps.data && sups.data;
-  const invs = [...(sub.data ?? []), ...(clar.data ?? [])];
+  const reload = () => { sub.reload(); reps.reload(); sups.reload(); };
+  const ready = sub.data && reps.data && sups.data;
+  const invs = sub.data ?? []; // Submitted only, as the prototype (apprLists)
   const n = invs.length + (reps.data?.length ?? 0) + (sups.data?.length ?? 0);
 
   return (
@@ -39,7 +38,7 @@ export default function Approvals() {
           ) : null}
           {invs.length ? (
             <MCard title={`Invoices · ${invs.length}`}>
-              {invs.map((i, k) => <MRow key={i.id} first={k === 0} title={i.invNo} sub={`${i.supplier} · ${qty(i.kg)}${i.status === 'Clarification needed' ? ' · asked for details' : ''}`} fig={inr(i.total)} onPress={() => setInv(i.id)} />)}
+              {invs.map((i, k) => <MRow key={i.id} first={k === 0} title={i.invNo} sub={`${i.supplier} · ${qty(i.kg)}`} fig={inr(i.total)} onPress={() => setInv(i.id)} />)}
             </MCard>
           ) : null}
           {sups.data!.length ? (

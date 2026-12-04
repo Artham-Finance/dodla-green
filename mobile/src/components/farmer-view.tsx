@@ -14,15 +14,18 @@ import { C } from '@/constants/theme';
 import { useSession } from '@/ctx';
 import type { FarmerPage } from '@/lib/books';
 import { fdShort, fdY, inr } from '@/lib/format';
-import { useI18n } from '@/lib/i18n';
+import { api } from '@/lib/api';
+import { errText, useI18n } from '@/lib/i18n';
+import { notify } from '@/lib/notify';
 import { useLoad } from '@/lib/use-load';
+import { SuspendNote } from '@/components/sup/status';
 
 export type ListKind = 'adv' | 'rep' | 'sup' | 'pay';
 export const FLIST: Record<ListKind, string> = { adv: 'Advance given', rep: 'Repaid by farmer', sup: 'Items supplied', pay: 'Paid to farmer' };
 
 export function FarmerView({ id, canEdit }: { id: string; canEdit: boolean }) {
   const { t, lang } = useI18n();
-  const { me } = useSession();
+  const { me, token } = useSession();
   const { data: d, error, loading, reload } = useLoad<FarmerPage>(`/farmers/${id}`);
   const [kyc, setKyc] = useState(false);
   const [sheetList, setSheetList] = useState<ListKind | null>(null); // staff: lists open in a sheet
@@ -36,8 +39,17 @@ export function FarmerView({ id, canEdit }: { id: string; canEdit: boolean }) {
   const bank = f.bank.name || f.bank.acctLast4
     ? <View><T w={700} size={16}>{f.bank.name || '—'}</T><T mono size={14}>{f.bank.acctLast4 ? `••••${f.bank.acctLast4}` : ''}{f.bank.ifsc ? ` · ${f.bank.ifsc}` : ''}</T></View> : '—';
   const d0 = docs[doc];
+  // Mark inactive / Reactivate (web app fActive): past records stay; an inactive farmer drops out of the pickers
+  async function toggle() {
+    try {
+      const r = await api<{ message: { code: string; params: Record<string, string> } }>(`/farmers/${f.id}/active`, { body: { active: !f.active }, token });
+      notify(t(r.message.code, r.message.params));
+      reload();
+    } catch (e) { notify(errText(e, t)); }
+  }
   return (
     <Screen onRefresh={reload} refreshing={loading}>
+      <SuspendNote />
       <Back onPress={() => router.back()} />
       <PageHead title={f.name} sub={`${f.code}${f.village ? ' · ' + f.village : ''}${f.active ? '' : ' · ' + t('Inactive')}`}
         right={(
@@ -74,9 +86,10 @@ export function FarmerView({ id, canEdit }: { id: string; canEdit: boolean }) {
             [t('Bank'), bank],
             f.joinedAt ? [t('Registered'), fdShort(f.joinedAt.slice(0, 10), lang)] : null,
           ]} />
-          {docs.length ? (
+          {docs.length || canEdit ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
               {docs.map((x, i) => <IconBtn key={x.id} icon="doc" label={t('Passbook copy')} onPress={() => setDoc(i)} />)}
+              {canEdit ? <IconBtn tone={f.active ? 'bad' : undefined} label={f.active ? t('Mark inactive') : t('Reactivate')} onPress={toggle} /> : null}
             </View>
           ) : null}
         </Card>

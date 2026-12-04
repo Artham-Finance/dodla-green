@@ -14,6 +14,7 @@ import { fdY, inr } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import type { Masters, SupplierDetail } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
+import { SuspendNote } from '@/components/sup/status';
 
 type K = 'recv' | 'supd' | 'repd' | 'ownx';
 type Funds = Books['funds'][number] & { purpose?: string | null };
@@ -61,10 +62,11 @@ export default function OwnList() {
   const owed = b ? -b.account.net : 0;
   return (
     <Screen onRefresh={reload} refreshing={loading}>
+      <SuspendNote />
       <Back onPress={() => router.back()} />
       <PageHead title={title} sub={sub} />
       {k === 'ownx' ? (
-        <Select compact value={cat} onChange={setCat} placeholder={t('Category')}
+        <Select value={cat} onChange={setCat} placeholder={t('Category')}
           options={[{ value: '', label: t('All categories') }, ...(m?.supplierCategories ?? []).map(c => ({ value: c.id, label: t(c.en) }))]} />
       ) : null}
       {!b ? (error ? <ErrorBox>{error}</ErrorBox> : <Loading />) : (

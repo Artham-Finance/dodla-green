@@ -5,13 +5,14 @@ import DateTimePicker, { type DateTimePickerEvent } from '@react-native-communit
 import { createElement, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { C } from '@/constants/theme';
-import { Icon, Label, T } from '@/components/ui';
+import { FILLED, Icon, Label, T } from '@/components/ui';
 
 const show = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
 const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 const box = { borderWidth: 1, borderColor: C.line, backgroundColor: C.card, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12, minHeight: 46 } as const;
 
-export function DateField({ label, value, onChange, max }: { label: string; value: string; onChange: (v: string) => void; max?: string }) {
+// filled: set from a scanned document (.inp.filled)
+export function DateField({ label, value, onChange, max, filled }: { label: string; value: string; onChange: (v: string) => void; max?: string; filled?: boolean }) {
   const [open, setOpen] = useState(false);
   if (Platform.OS === 'web') {
     return (
@@ -20,7 +21,7 @@ export function DateField({ label, value, onChange, max }: { label: string; valu
         {createElement('input', {
           type: 'date', value, max, 'aria-label': label,
           onChange: (e: { target: { value: string } }) => e.target.value && onChange(e.target.value),
-          style: { ...box, paddingTop: 11, paddingBottom: 11, paddingLeft: 12, paddingRight: 12, borderStyle: 'solid', fontSize: 16, fontFamily: 'NotoSans_400Regular', color: C.ink, width: '100%', boxSizing: 'border-box', height: 48 },
+          style: { ...box, paddingTop: 11, paddingBottom: 11, paddingLeft: 12, paddingRight: 12, borderStyle: 'solid', fontSize: 16, fontFamily: 'NotoSans_400Regular', color: C.ink, width: '100%', boxSizing: 'border-box', height: 48, ...(filled ? { borderWidth: 2, borderColor: C.good, backgroundColor: C.goodSoft } : null) },
         })}
       </View>
     );
@@ -30,7 +31,7 @@ export function DateField({ label, value, onChange, max }: { label: string; valu
     <View style={{ gap: 6 }}>
       <Label>{label}</Label>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${label}: ${show(value)}`}
-        style={({ pressed }) => [box, { flexDirection: 'row', alignItems: 'center' }, pressed && { backgroundColor: C.sunk }]}>
+        style={({ pressed }) => [box, { flexDirection: 'row', alignItems: 'center' }, filled && FILLED, pressed && { backgroundColor: C.sunk }]}>
         <T size={16} style={{ flex: 1 }}>{show(value)}</T>
         <Icon name="calendar" size={20} color={C.ink} />
       </Pressable>

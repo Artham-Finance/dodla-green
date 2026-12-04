@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PhotoSlot } from '@/components/photo-picker';
+import { PendingView, SuspendNote } from '@/components/sup/status';
 import { Card, Chev, ErrorBox, Hero, LinkArrow, ListCard, Loading, Muted, Note, PageHead, Screen, T, Table, Tile, Tiles } from '@/components/ui';
 import { C } from '@/constants/theme';
 import { useSession } from '@/ctx';
@@ -39,6 +40,18 @@ function SupplierHome() {
     finally { setBusy(null); }
   };
 
+  const docsCard = s.status === 'Pending' && have.size < DOC_TYPES.length ? (
+    <Card title={t('Your documents')}>
+      <Muted small>{t('{n} of {m} added. Dodla checks these before approving you.', { n: have.size, m: DOC_TYPES.length })}</Muted>
+      {DOC_TYPES.map(d => <PhotoSlot key={d} title={t(d)} done={have.has(d)} busy={busy !== null} onPicked={u => add(d, u)} />)}
+      <ErrorBox>{upErr}</ErrorBox>
+    </Card>
+  ) : null;
+
+  // waiting for approval / not approved: the prototype's one screen, no tabs
+  if (s.status === 'Pending' || s.status === 'Rejected') {
+    return <Screen onRefresh={onRefresh} refreshing={loading}><PendingView s={s} />{docsCard}</Screen>;
+  }
   return (
     <Screen onRefresh={onRefresh} refreshing={loading}>
       {/* the name and code open My profile (› hint) */}
@@ -49,17 +62,8 @@ function SupplierHome() {
         </View>
         <Chev size={22} />
       </Pressable>
-      {s.status === 'Pending' ? <Note title={t('Waiting for approval')}>{t('Dodla is checking your details and documents. You can start recording farmers and supplies once you are approved.')}</Note> : null}
-      {s.status === 'Rejected' ? <Note tone="bad" title={t('Registration not approved')}>{s.history.at(-1)?.note || t('Please contact Dodla for details.')}</Note> : null}
-      {s.status === 'Suspended' ? <Note title={t('Your account is suspended by Dodla.')}>{`${s.history.filter(h => h.status === 'Suspended').at(-1)?.note ?? ''} ${t('You can view your records, but you cannot add new ones until Dodla reactivates you.')}`.trim()}</Note> : null}
-      {s.status === 'Active' || s.status === 'Suspended' ? <SupplierMoney /> : null}
-      {s.status === 'Pending' ? (
-        <Card title={t('Your documents')}>
-          <Muted small>{t('{n} of {m} added. Dodla checks these before approving you.', { n: have.size, m: DOC_TYPES.length })}</Muted>
-          {DOC_TYPES.map(d => <PhotoSlot key={d} title={t(d)} done={have.has(d)} busy={busy !== null} onPicked={u => add(d, u)} />)}
-          <ErrorBox>{upErr}</ErrorBox>
-        </Card>
-      ) : null}
+      <SuspendNote />
+      <SupplierMoney />
     </Screen>
   );
 }

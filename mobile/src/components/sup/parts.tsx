@@ -4,10 +4,9 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
 
 import { pickPhoto } from '@/components/sup/pick';
-import { Back, Chips, Icon, Label, Screen, Sheet, T } from '@/components/ui';
+import { Back, Chips, FILLED, Icon, Label, Screen, Sheet, T } from '@/components/ui';
 import { C, fontFor } from '@/constants/theme';
 import type { IconName } from '@/constants/icons';
 import type { FarmerRow } from '@/lib/books';
@@ -83,7 +82,7 @@ export function ModeSeg({ value, onChange, modes = ['Cash', 'UPI', 'Others'] }: 
 
 // Opens the camera or the gallery. On the website the browser's own file
 // chooser does both, so it opens straight away.
-function usePicker(onPicked: (uri: string) => void) {
+export function usePicker(onPicked: (uri: string) => void) {
   const [ask, setAsk] = useState(false);
   const open = async () => {
     if (Platform.OS === 'web') { const u = await pickPhoto('library'); if (u) onPicked(u); return; }
@@ -129,30 +128,6 @@ export function PhotoField({ title, sub, uri, onPicked, done, busy }: { title: s
   );
 }
 
-// ── .scan .scanbtn: "Attach supply bill" / "Attach invoice" (green edged box
-//    with the scan tile). The app keeps the picture with the record; it does
-//    not read the document. ──
-const GRAD = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${C.accentSoft}"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/></svg>`;
-export function AttachBox({ title, sub, uri, onPicked }: { title: string; sub: string; uri: string | null; onPicked: (uri: string) => void }) {
-  const { t } = useI18n();
-  const p = usePicker(onPicked);
-  return (
-    <>
-      <Pressable onPress={p.open} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [s.scanbtn, pressed && { opacity: 0.8 }]}>
-        <View style={StyleSheet.absoluteFill} pointerEvents="none"><SvgXml xml={GRAD} width="100%" height="100%" /></View>
-        <View style={s.spark}>
-          {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Icon name="scan" size={22} color="#fff" />}
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <T w={700} size={16}>{title}</T>
-          <T size={13} color={C.muted}>{uri ? t('Photo attached') : sub}</T>
-        </View>
-      </Pressable>
-      {p.sheet}
-    </>
-  );
-}
-
 // ── details.fold: "Bank details optional ›", opens in place ──
 export function Fold({ title, optional, children }: PropsWithChildren<{ title: string; optional?: string }>) {
   const [open, setOpen] = useState(false);
@@ -188,7 +163,7 @@ export function IconBtn({ icon, label, onPress, block, tone }: { icon?: IconName
 }
 
 // ── the farmer picker (.fpick): looks like a select; opens a searchable list ──
-export function FarmerSelect({ farmers, value, onChange, label }: { farmers: FarmerRow[]; value: number | null; onChange: (id: number) => void; label?: string }) {
+export function FarmerSelect({ farmers, value, onChange, label, filled }: { farmers: FarmerRow[]; value: number | null; onChange: (id: number) => void; label?: string; filled?: boolean }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -199,7 +174,7 @@ export function FarmerSelect({ farmers, value, onChange, label }: { farmers: Far
     <View style={{ gap: 6 }}>
       <Label>{label ?? t('Farmer')}</Label>
       <Pressable onPress={() => { setQ(''); setOpen(true); }} accessibilityRole="button" accessibilityLabel={label ?? t('Farmer')}
-        style={({ pressed }) => [s.select, pressed && { backgroundColor: C.sunk }]}>
+        style={({ pressed }) => [s.select, filled && FILLED, pressed && { backgroundColor: C.sunk }]}>
         <T size={16} color={C.ink} lines={1} style={{ flex: 1 }}>{cur ? `${cur.name} · ${cur.village}` : t('Choose a farmer')}</T>
         <Icon name="caret" size={18} color={C.ink} />
       </Pressable>
@@ -232,8 +207,6 @@ const s = StyleSheet.create({
   photo: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, backgroundColor: C.card, borderRadius: 14, padding: 12 },
   cam: { width: 52, height: 52, borderRadius: 12, backgroundColor: C.accentSoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   pickRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 8, borderRadius: 12 },
-  scanbtn: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderColor: C.accent, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, overflow: 'hidden', backgroundColor: C.card },
-  spark: { width: 46, height: 46, borderRadius: 13, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   fold: { backgroundColor: C.sunk, borderRadius: 14, paddingHorizontal: 14 },
   foldHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 14 },
   chipbtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 14 },

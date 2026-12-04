@@ -14,6 +14,7 @@ import { useI18n } from '@/lib/i18n';
 import type { FarmerRow } from '@/lib/books';
 import type { Masters } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
+import { SuspendNote } from '@/components/sup/status';
 
 export default function BuysMonth() {
   const { t, lang } = useI18n();
@@ -41,6 +42,7 @@ export default function BuysMonth() {
   }
   return (
     <Screen>
+      <SuspendNote />
       <Back onPress={() => router.back()} />
       <PageHead title={mmy(month, lang)} sub={sub} />
       <BuyPicks mat={f.mat} farm={f.farm} set={f.set} />

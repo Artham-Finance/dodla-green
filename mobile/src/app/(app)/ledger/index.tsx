@@ -14,6 +14,7 @@ import { inr } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import type { Masters, SupplierDetail } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
+import { SuspendNote } from '@/components/sup/status';
 
 type SegV = 'farmer' | 'own';
 let lastSeg: SegV = 'farmer'; // the prototype keeps the chosen sub-tab while the app is open
@@ -25,6 +26,7 @@ export default function Ledger() {
   const sup = useLoad<SupplierDetail>('/me/supplier');
   return (
     <Screen>
+      <SuspendNote />
       <PageHead title={t('Ledger')} sub={sup.data ? sup.data.tradeName || sup.data.name : ' '} />
       <Seg options={[{ value: 'farmer', label: t('Farmer') }, { value: 'own', label: t('Own account') }] as const} value={seg} onChange={setSeg} />
       {seg === 'farmer' ? <Farmers /> : <OwnAccount />}

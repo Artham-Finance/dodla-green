@@ -2,7 +2,7 @@
 // shot d14): contact, address, GSTIN, PAN, bank, registration; the sign-in
 // reset (Admin); approve / reject / suspend / reactivate (Admin, Management);
 // the KYC documents and the approval history.
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -22,7 +22,7 @@ const ACTIONS: Record<SupplierStatus, { to: 'Active' | 'Rejected' | 'Suspended';
   Pending: [{ to: 'Active', label: 'Approve', kind: 'good' }, { to: 'Rejected', label: 'Reject', kind: 'bad' }],
   Active: [{ to: 'Suspended', label: 'Suspend', kind: 'bad' }],
   Suspended: [{ to: 'Active', label: 'Reactivate', kind: 'good' }],
-  Rejected: [],
+  Rejected: [{ to: 'Active', label: 'Approve', kind: 'good' }],
 };
 
 const mono = (v: string | null | undefined, key: string) => <T key={key} mono w={500} size={14}>{v || '—'}</T>;
@@ -42,8 +42,11 @@ export default function SupplierKyc() {
     setBusy(to); setErr('');
     try {
       const x = await api<SupplierDetail>(`/suppliers/${s!.id}/status`, { body: { status: to, note: note.trim() }, token });
+      const prev = s!.status;
       setData(x); setNote('');
-      notify(`${x.name}: ${x.status === 'Active' ? (s!.status === 'Pending' ? 'approved' : 'reactivated') : x.status.toLowerCase()}`);
+      notify(`${x.name}: ${x.status === 'Active' ? (prev === 'Suspended' ? 'reactivated' : 'approved') : x.status === 'Suspended' ? 'suspended, past records unchanged' : 'registration rejected'}`);
+      // approved from the KYC page: on to the supplier's page (mSupStat)
+      if (x.status === 'Active' && (prev === 'Pending' || prev === 'Rejected')) router.replace(`/suppliers/${x.id}`);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(''); }
   }
   async function resetPw() {

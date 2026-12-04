@@ -24,12 +24,12 @@ const SPRIG = `<svg viewBox="0 0 120 142" xmlns="http://www.w3.org/2000/svg">
   <circle cx="100" cy="129" r="5.8" fill="#F2A31B" stroke="#B5763A" stroke-width="1.6"/><circle cx="100" cy="129" r="2.6" fill="#F9C64F"/>
 </svg>`;
 
-export function LoginHero({ title, sub }: { title?: string; sub?: string }) {
+export function LoginHero({ title, sub, logo = 104 }: { title?: string; sub?: string; logo?: number }) {
   return (
     <View style={s.hero}>
       <View style={s.art}>
         <SvgXml xml={SPRIG} width={78} height={92} />
-        <Image source={LOGO} style={s.logo} contentFit="cover" accessibilityLabel="Dodla Natural Products" />
+        <Image source={LOGO} style={[s.logo, { width: logo, height: logo, borderRadius: logo / 2 }]} contentFit="cover" accessibilityLabel="Dodla Natural Products" />
         <View style={{ transform: [{ scaleX: -1 }] }}><SvgXml xml={SPRIG} width={78} height={92} /></View>
       </View>
       {title ? <T display w={800} size={28} center>{title}</T> : null}

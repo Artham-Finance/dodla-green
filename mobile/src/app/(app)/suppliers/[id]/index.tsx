@@ -4,6 +4,7 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { MoneyForm, type FormKind } from '@/components/staff/forms';
 import { goBack, inr, inrL, MCard, mmy, monthOf, plural, qty, Sub } from '@/components/staff/kit';
 import { lastMonths, hasMat, matPart, type InvRow } from '@/components/staff/supply';
 import { Back, Btn, ErrorBox, LinkArrow, Loading, PageHead, Screen, Seg, Select, Stmt, StmtRow, T, Table, TextLink, Tile, Tiles } from '@/components/ui';
@@ -15,9 +16,12 @@ import type { Masters, SupplierDetail } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
 
 export default function SupplierPage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, form: f0 } = useLocalSearchParams<{ id: string; form?: string }>();
   const { data: s, error, loading, reload } = useLoad<SupplierDetail>(`/suppliers/${id}`);
   const [tab, setTab] = useState<'fund' | 'supply'>('fund');
+  // the forms open as sheets over this page (?form=advance|settlement|adj from older links)
+  const [form, setForm] = useState<FormKind | null>(f0 === 'advance' || f0 === 'settlement' || f0 === 'adj' ? f0 : null);
+  const [ver, setVer] = useState(0);
   if (!s) return <Screen>{error ? <ErrorBox>{error}</ErrorBox> : <Loading />}</Screen>;
   if (s.status === 'Pending' || s.status === 'Rejected') return <Redirect href={`/suppliers/${s.id}/kyc`} />;
   return (
@@ -25,13 +29,14 @@ export default function SupplierPage() {
       <Back onPress={() => goBack('/reports')} />
       <PageHead title={s.name} sub={`${s.code} · ${s.status}`} right={<LinkArrow label="KYC" onPress={() => router.push(`/suppliers/${s.id}/kyc`)} />} />
       <Seg options={[{ value: 'fund', label: 'Ledger' }, { value: 'supply', label: 'Supply' }] as const} value={tab} onChange={setTab} />
-      {tab === 'fund' ? <LedgerTab s={s} /> : <SupplyTab s={s} />}
+      {tab === 'fund' ? <LedgerTab key={ver} s={s} onForm={setForm} /> : <SupplyTab key={ver} s={s} />}
+      <MoneyForm kind={form} sid={s.id} onClose={() => setForm(null)} onSaved={() => { setVer(v => v + 1); reload(); }} />
     </Screen>
   );
 }
 
 // ── Ledger: Funds disbursed − Items supplied − Repaid to Dodla = position ──
-function LedgerTab({ s }: { s: SupplierDetail }) {
+function LedgerTab({ s, onForm }: { s: SupplierDetail; onForm: (k: FormKind) => void }) {
   const { me } = useSession();
   const { data: b, error } = useLoad<Books>(`/suppliers/${s.id}/books`);
   const { data: m } = useLoad<Masters>('/masters');
@@ -43,7 +48,6 @@ function LedgerTab({ s }: { s: SupplierDetail }) {
   for (const e of b.ownExpenses) { const x = byCat.get(e.categoryId) ?? { name: e.category ?? e.categoryId, v: 0 }; x.v += e.amount; byCat.set(e.categoryId, x); }
   const order = m?.supplierCategories.map(c => c.id) ?? [];
   const own = [...byCat.entries()].filter(([, x]) => x.v).sort(([p], [q]) => (order.indexOf(p) + 1 || 999) - (order.indexOf(q) + 1 || 999)).map(([, x]) => x);
-  const fundHref = (kind: 'advance' | 'settlement') => () => router.push({ pathname: '/suppliers/fund', params: { sid: String(s.id), kind } });
   return (
     <>
       <MCard title="Ledger" style={{ paddingBottom: 8 }}>
@@ -67,9 +71,9 @@ function LedgerTab({ s }: { s: SupplierDetail }) {
           </Stmt>
         </MCard>
       ) : null}
-      {can(me, 'pay') && net >= 1 ? <Btn kind="good" label={`Pay ${inr(net)} owed`} onPress={fundHref('settlement')} /> : null}
-      {can(me, 'pay') && s.status === 'Active' ? <Btn kind={net >= 1 ? 'plain' : 'pri'} label="Send funds" onPress={fundHref('advance')} /> : null}
-      {can(me, 'decide') ? <TextLink label="Add an adjustment" onPress={() => router.push({ pathname: '/suppliers/adjust', params: { sid: String(s.id) } })} /> : null}
+      {can(me, 'pay') && net >= 1 ? <Btn kind="good" label={`Pay ${inr(net)} owed`} onPress={() => onForm('settlement')} /> : null}
+      {can(me, 'pay') && s.status === 'Active' ? <Btn kind={net >= 1 ? 'plain' : 'pri'} label="Send funds" onPress={() => onForm('advance')} /> : null}
+      {can(me, 'decide') ? <TextLink label="Add an adjustment" onPress={() => onForm('adj')} /> : null}
     </>
   );
 }
@@ -77,11 +81,9 @@ function LedgerTab({ s }: { s: SupplierDetail }) {
 // ── Supply: accepted totals, material picker, last six months ──────────────
 function SupplyTab({ s }: { s: SupplierDetail }) {
   const { data: invAll, error } = useLoad<InvRow[]>(`/invoices?supplierId=${s.id}`);
-  const { data: b } = useLoad<Books>(`/suppliers/${s.id}/books`);
   const { data: m } = useLoad<Masters>('/masters');
   const [mat, setMat] = useState('');
   if (!invAll) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />;
-  const accKg = new Map(b?.invoices.map(i => [i.id, (i as { acceptedKg?: number }).acceptedKg ?? i.kg]));
   const invs = invAll.filter(i => i.status !== 'Rejected' && hasMat(i, mat));
   const kgSh = (i: InvRow) => (mat && i.kg ? matPart(i, mat, 'kg') / i.kg : 1);
   const valSh = (i: InvRow) => { if (!mat) return 1; const all = i.lines.reduce((t, l) => t + (l.value || 0), 0); return all ? matPart(i, mat, 'value') / all : kgSh(i); };
@@ -91,7 +93,7 @@ function SupplyTab({ s }: { s: SupplierDetail }) {
   return (
     <>
       <Tiles>
-        <Tile label="Supplied (accepted)" value={qty(acc.reduce((t, i) => t + (accKg.get(i.id) ?? i.kg) * kgSh(i), 0))} />
+        <Tile label="Supplied (accepted)" value={qty(acc.reduce((t, i) => t + (i.acceptedKg ?? i.kg) * kgSh(i), 0))} />
         <Tile label="Value accepted" value={inrL(acc.reduce((t, i) => t + i.acceptedValue * valSh(i), 0))} />
       </Tiles>
       <Select value={mat} onChange={setMat} placeholder="Material" options={[{ value: '', label: 'All materials' }, ...(m?.materials ?? []).map(x => ({ value: x.id, label: x.en }))]} />

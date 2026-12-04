@@ -33,7 +33,7 @@ export default function Users() {
 
   return (
     <Screen onRefresh={reload} refreshing={loading && !!data} gap={14}>
-      <Back label="Settings" onPress={() => goBack('/account')} />
+      <Back onPress={() => goBack('/')} />
       <PageHead title="Dodla users" sub="Only an Admin creates Dodla staff accounts. Master suppliers register themselves and are approved under Master suppliers." />
       <ErrorBox>{error || err}</ErrorBox>
       {!data ? <Loading /> : data.map(u => <UserCard key={u.id} u={u} self={u.id === me!.id} onPatch={b => patch(u, b)} />)}

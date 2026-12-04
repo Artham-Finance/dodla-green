@@ -5,9 +5,11 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { PhotoField } from '@/components/sup/parts';
-import { Btn, ErrorBox, Field, Muted, Select, T } from '@/components/ui';
+import { ScanBox } from '@/components/sup/scan';
+import { Btn, ErrorBox, Field, FILLED, Muted, Select, T } from '@/components/ui';
 import { C, MONO } from '@/constants/theme';
 import { useI18n } from '@/lib/i18n';
+import { parsePass } from '@/lib/ocr-parse';
 import { DOC_TYPES, STATES, type DocType } from '@/lib/types';
 
 export interface SupplierFormValues {
@@ -33,6 +35,16 @@ export function SupplierForm({ submitLabel, onSubmit, intro }: {
   const [docs, setDocs] = useState<PickedDocs>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // "Scan bank passbook" fills the bank fields; the photo is sent as the bank proof
+  const [filled, setFilled] = useState<Set<string>>(new Set());
+  const fl = (k: string) => (filled.has(k) ? FILLED : undefined);
+  const onRead = (text: string) => {
+    const r = parsePass(text), map = { bank: 'bankName', acct: 'bankAccount', ifsc: 'bankIfsc', holder: 'bankHolder' } as const;
+    const got = Object.fromEntries(Object.entries(r).map(([k, x]) => [map[k as keyof typeof map], x]));
+    setV(p => ({ ...p, ...got }));
+    setFilled(new Set(Object.keys(got)));
+    return Object.keys(got).length;
+  };
   const set = <K extends keyof SupplierFormValues>(k: K) => (x: SupplierFormValues[K]) => setV(p => ({ ...p, [k]: x }));
   const doc = (d: DocType, title: string) => <PhotoField key={d} title={title} sub={t('Photo or scan')} uri={docs[d]} onPicked={u => setDocs(p => ({ ...p, [d]: u }))} busy={busy} />;
 
@@ -65,11 +77,11 @@ export function SupplierForm({ submitLabel, onSubmit, intro }: {
       </View>
       <View style={s.sunk}>
         <T w={700} size={12.5} color={C.muted} style={s.h3}>{t('Bank account')}</T>
-        {doc('Bank proof', t('Scan bank passbook'))}
-        <Field label={t('Bank name')} value={v.bankName} onChangeText={set('bankName')} />
-        <Field label={t('Account number')} value={v.bankAccount} onChangeText={set('bankAccount')} keyboardType="number-pad" autoComplete="off" />
-        <Field label="IFSC" value={v.bankIfsc} onChangeText={x => set('bankIfsc')(x.toUpperCase())} autoCapitalize="characters" maxLength={11} style={{ fontFamily: MONO }} />
-        <Field label={t('Account holder name')} value={v.bankHolder} onChangeText={set('bankHolder')} />
+        <ScanBox kind="pass" uri={docs['Bank proof'] ?? null} onPicked={u => setDocs(p => ({ ...p, 'Bank proof': u }))} onRead={onRead} />
+        <Field label={t('Bank name')} value={v.bankName} onChangeText={set('bankName')} style={fl('bankName')} />
+        <Field label={t('Account number')} value={v.bankAccount} onChangeText={set('bankAccount')} keyboardType="number-pad" autoComplete="off" style={fl('bankAccount')} />
+        <Field label="IFSC" value={v.bankIfsc} onChangeText={x => set('bankIfsc')(x.toUpperCase())} autoCapitalize="characters" maxLength={11} style={[{ fontFamily: MONO }, fl('bankIfsc')]} />
+        <Field label={t('Account holder name')} value={v.bankHolder} onChangeText={set('bankHolder')} style={fl('bankHolder')} />
       </View>
       <View style={s.sunk}>
         <T w={700} size={12.5} color={C.muted} style={s.h3}>{t('KYC documents')}</T>

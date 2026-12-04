@@ -190,14 +190,19 @@ export function SumRow({ k, v, sign, strong, tone, onPress }: { k: string; v: nu
 export interface Col { label: string; right?: boolean; flex?: number }
 export interface TRow { key: string; cells: (string | ReactNode)[]; sub?: (string | null)[]; onPress?: () => void; onInfo?: () => void; tone?: string }
 export function Table({ cols, rows, total, empty }: { cols: Col[]; rows: TRow[]; total?: (string | ReactNode)[]; empty?: string }) {
-  const tappable = rows.some(r => r.onPress), info = rows.some(r => r.onInfo);
-  const tail = info ? 40 : tappable ? 18 : 0;
-  const cell = (v: string | ReactNode, i: number, bold: boolean, tone?: string, sub?: string | null) => (
-    <View key={i} style={{ flex: cols[i]?.flex ?? 1, alignItems: cols[i]?.right ? 'flex-end' : 'flex-start', minWidth: 0 }}>
-      {typeof v === 'string' || typeof v === 'number' ? <T w={bold ? 700 : 400} size={14.5} color={tone ?? C.ink} right={cols[i]?.right}>{v}</T> : v}
-      {sub ? <T size={12.5} color={C.muted}>{sub}</T> : null}
-    </View>
-  );
+  // table.ltab: a tappable row shows › right after its last figure (tr.click
+  // td:last-child::after), so no column is kept for it; ⓘ has its own column.
+  // The last row has no line under it unless a total follows.
+  const info = rows.some(r => r.onInfo), tail = info ? 40 : 0, last = cols.length - 1;
+  const cell = (v: string | ReactNode, i: number, bold: boolean, tone?: string, sub?: string | null, chev?: boolean) => {
+    const text = typeof v === 'string' || typeof v === 'number' ? <T w={bold ? 700 : 400} size={14.5} color={tone ?? C.ink} right={cols[i]?.right}>{v}</T> : v;
+    return (
+      <View key={i} style={{ flex: cols[i]?.flex ?? 1, alignItems: cols[i]?.right ? 'flex-end' : 'flex-start', minWidth: 0 }}>
+        {chev && i === last ? <View style={{ flexDirection: 'row', alignItems: 'center' }}>{text}<T w={700} color={C.muted} style={{ marginLeft: 8 }}>›</T></View> : text}
+        {sub ? <T size={12.5} color={C.muted}>{sub}</T> : null}
+      </View>
+    );
+  };
   return (
     <View>
       <View style={[s.tr, s.th]}>
@@ -205,17 +210,18 @@ export function Table({ cols, rows, total, empty }: { cols: Col[]; rows: TRow[];
         {tail ? <View style={{ width: tail }} /> : null}
       </View>
       {rows.length === 0 && empty ? <T color={C.muted} style={{ paddingVertical: 16, paddingHorizontal: 8 }}>{empty}</T> : null}
-      {rows.map(r => {
+      {rows.map((r, n) => {
         const body = (
           <>
-            {r.cells.map((v, i) => cell(v, i, false, r.tone, r.sub?.[i]))}
+            {r.cells.map((v, i) => cell(v, i, false, r.tone, r.sub?.[i], !!r.onPress))}
             {r.onInfo ? <Pressable onPress={r.onInfo} accessibilityRole="button" accessibilityLabel="Details" hitSlop={6} style={s.infoBtn}><Icon name="info" size={20} color={C.accent} /></Pressable>
-              : tappable ? <View style={{ width: tail, alignItems: 'flex-end' }}>{r.onPress ? <T w={700} color={C.muted}>›</T> : null}</View> : null}
+              : info ? <View style={{ width: tail }} /> : null}
           </>
         );
+        const st = [s.tr, s.td, n === rows.length - 1 && !total ? { borderBottomWidth: 0 } : null];
         return r.onPress
-          ? <Pressable key={r.key} onPress={r.onPress} accessibilityRole="button" style={({ pressed }) => [s.tr, s.td, pressed && { backgroundColor: C.sunk }]}>{body}</Pressable>
-          : <View key={r.key} style={[s.tr, s.td]}>{body}</View>;
+          ? <Pressable key={r.key} onPress={r.onPress} accessibilityRole="button" style={({ pressed }) => [...st, pressed && { backgroundColor: C.sunk }]}>{body}</Pressable>
+          : <View key={r.key} style={st}>{body}</View>;
       })}
       {total ? (
         <View style={[s.tr, s.th]}>
@@ -287,16 +293,19 @@ export function Field({ label, hint, optional, prefix, style, ...props }: TextIn
   );
 }
 
+// .inp.filled: a field filled from a scanned document (green edge and tint)
+export const FILLED = { borderColor: C.good, borderWidth: 2, backgroundColor: C.goodSoft } as const;
+
 // A select (native <select> in the prototype): looks like .inp with a ⌄,
 // opens a sheet of options.
-export function Select<V extends string>({ label, value, options, onChange, placeholder, optional, compact }: { label?: string; value: V | ''; options: readonly { value: V; label: string; sub?: string }[]; onChange: (v: V) => void; placeholder?: string; optional?: string; compact?: boolean }) {
+export function Select<V extends string>({ label, value, options, onChange, placeholder, optional, compact, filled }: { label?: string; value: V | ''; options: readonly { value: V; label: string; sub?: string }[]; onChange: (v: V) => void; placeholder?: string; optional?: string; compact?: boolean; filled?: boolean }) {
   const [open, setOpen] = useState(false);
   const cur = options.find(o => o.value === value);
   return (
     <View style={{ gap: 6 }}>
       {label ? <Label optional={optional}>{label}</Label> : null}
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={label ?? placeholder}
-        style={({ pressed }) => [s.input, s.select, compact && { paddingVertical: 9 }, pressed && { backgroundColor: C.sunk }]}>
+        style={({ pressed }) => [s.input, s.select, compact && { paddingVertical: 5, minHeight: 36 }, filled && FILLED, pressed && { backgroundColor: C.sunk }]}>
         <T size={16} color={cur ? C.ink : C.muted} lines={1} style={{ flex: 1 }}>{cur?.label ?? placeholder ?? ''}</T>
         <Icon name="caret" size={18} color={C.ink} />
       </Pressable>

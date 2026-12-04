@@ -13,6 +13,7 @@ import { fdTime } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { mobileText, type SupplierDetail } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
+import { SuspendNote } from '@/components/sup/status';
 
 const DOC_SHORT: Record<string, string> = { 'Cancelled cheque or ID proof': 'Cancelled cheque' };
 
@@ -26,6 +27,7 @@ export default function Profile() {
   );
   return (
     <Screen onRefresh={reload} refreshing={loading}>
+      <SuspendNote />
       <Back onPress={() => router.back()} />
       <PageHead title={t('My profile')} sub={`${s.tradeName || s.name} · ${s.code}`} />
       <Card>

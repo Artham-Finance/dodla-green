@@ -4,6 +4,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { RegisterSheet } from '@/components/staff/forms';
 import { goBack, inrL, MCard, MRow, Sub, Empty } from '@/components/staff/kit';
 import { Back, ErrorBox, LinkArrow, Loading, PageHead, Screen, Select, T } from '@/components/ui';
 import { C } from '@/constants/theme';
@@ -17,8 +18,9 @@ interface Pos { suppliers: { id: number; available: number }[] }
 
 export default function SupplierReport() {
   const { me } = useSession();
-  const p = useLocalSearchParams<{ status?: string }>();
+  const p = useLocalSearchParams<{ status?: string; form?: string }>();
   const [f, setF] = useState<F>((p.status as F) || 'All');
+  const [reg, setReg] = useState(p.form === 'new');
   const list = useLoad<SupplierSummary[]>('/suppliers');
   const pos = useLoad<Pos>('/funds-position');
   const all = list.data ?? [], cnt = (st: SupplierStatus) => all.filter(x => x.status === st).length;
@@ -29,7 +31,7 @@ export default function SupplierReport() {
     <Screen onRefresh={() => { list.reload(); pos.reload(); }} refreshing={!!list.data && list.loading}>
       <Back label="Reports" onPress={() => goBack('/reports')} />
       <PageHead title="Master suppliers" sub="Funds still available with each"
-        right={can(me, 'decide') ? <LinkArrow label="Register" onPress={() => router.push('/suppliers/new')} /> : undefined} />
+        right={can(me, 'decide') ? <LinkArrow label="Register" onPress={() => setReg(true)} /> : undefined} />
       <Select value={f} onChange={setF} placeholder="Status" options={[
         { value: 'All', label: `All · ${all.length}` }, { value: 'Pending', label: `Waiting for approval · ${cnt('Pending')}` },
         { value: 'Active', label: `Active · ${cnt('Active')}` }, { value: 'Suspended', label: `Suspended · ${cnt('Suspended')}` },
@@ -46,6 +48,7 @@ export default function SupplierReport() {
           )) : <Empty>No master suppliers here.</Empty>}
         </MCard>
       )}
+      {can(me, 'decide') ? <RegisterSheet open={reg} onClose={() => setReg(false)} onDone={() => { setReg(false); list.reload(); pos.reload(); }} /> : null}
     </Screen>
   );
 }

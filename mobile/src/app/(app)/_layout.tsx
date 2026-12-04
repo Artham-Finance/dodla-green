@@ -28,7 +28,7 @@ export default function AppLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <AppHeader lang={!staff} gear={staff && can(me, 'master')} onSignOut={() => { signOut(); }} />
-      <Tabs backBehavior="history" tabBar={() => <TabBar staff={staff} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.bg } }}>
+      <Tabs backBehavior="history" tabBar={() => (staff || me?.status === 'Active' || me?.status === 'Suspended' ? <TabBar staff={staff} /> : null)} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.bg } }}>
         <Tabs.Screen name="index" />
         {/* not href: null — in expo-router 58 that also redirects visits to the
             route back to the first tab. The custom bar only shows two tabs. */}
