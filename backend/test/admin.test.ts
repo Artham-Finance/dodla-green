@@ -1,6 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { call, form, setup, signIn, staff, type Ctx } from './helpers.js';
+import { call, form, pendingSupplier, setup, signIn, staff, type Ctx } from './helpers.js';
 
 let ctx: Ctx;
 let admin: string, mgmt: string, accts: string, adminId: number;
@@ -29,7 +29,7 @@ describe('staff users (Admin only)', () => {
   });
   test('user IDs are unique across staff and suppliers', async () => {
     assert.equal((await call(ctx, 'POST', '/users', admin, { name: 'Dup', login: 'PRIYA.S', role: 'accounts', password: 'long-enough-1' })).statusCode, 409);
-    await call(ctx, 'POST', '/suppliers/register', undefined, form({ login: 'sup.login' }));
+    await pendingSupplier(ctx, { login: 'sup.login' });
     assert.equal((await call(ctx, 'POST', '/users', admin, { name: 'Dup', login: 'sup.login', role: 'accounts', password: 'long-enough-1' })).statusCode, 409);
   });
   test('weak input is refused', async () => {

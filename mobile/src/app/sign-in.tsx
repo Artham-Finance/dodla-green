@@ -1,10 +1,11 @@
 // Sign in (prototype renderLogin; reference s00): the top bar with EN / த,
 // the logo between two turmeric plants, Master supplier | Dodla staff, the
-// form card, "New master supplier? Register here" and the farmers note.
+// form card and the farmers note. No self-registration (4 Dec 2026): only
+// accounts Dodla creates can sign in, so the prototype's "Register here" is gone.
 // The demo sign-in chips of the prototype are not shown (production).
-import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
@@ -14,6 +15,9 @@ import { C } from '@/constants/theme';
 import { useSession } from '@/ctx';
 import type { Kind } from '@/lib/api';
 import { errText, useI18n } from '@/lib/i18n';
+
+// Google Play asks for the privacy policy to be reachable inside the app.
+const PRIVACY_URL = 'https://dodla.artham.app/privacy.html';
 
 export default function SignIn() {
   const { signIn } = useSession();
@@ -55,10 +59,13 @@ export default function SignIn() {
           </Card>
           {!staff ? (
             <>
-              <Btn kind="plain" label={t('New master supplier? Register here')} onPress={() => router.push('/register')} />
+              <T size={14} color={C.muted} center>{t('New master supplier? Ask Dodla to create your account.')}</T>
               <T size={14} color={C.muted} center>{t('Farmers are registered by their master supplier. They do not need to sign in.')}</T>
             </>
           ) : null}
+          <Pressable onPress={() => { WebBrowser.openBrowserAsync(PRIVACY_URL).catch(() => {}); }} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'center' }}>
+            <T size={14} w={600} color={C.accent}>{tr('Privacy policy')}</T>
+          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

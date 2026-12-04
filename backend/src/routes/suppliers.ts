@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
-import { createSession, hashPassword, requireAuth, type Principal } from '../auth.js';
+import { hashPassword, requireAuth, type Principal } from '../auth.js';
 import { can, staffOnly, supplierOnly } from '../perm.js';
 import { firstIssue, Password, SupplierForm, type SupplierFormT } from '../validate.js';
 import { ALLOWED_MIME, MAX_UPLOAD_BYTES, newStoredName, saveFile, sniff, storedPath } from '../storage.js';
@@ -43,8 +43,10 @@ async function loginTaken(db: Db, login: string) {
 }
 
 // Creates a supplier from the registration form. Dodla-registered suppliers
-// are approved at once; self-registered ones wait for approval.
-async function createSupplier(db: Db, f: SupplierFormT, by: Principal | null) {
+// are approved at once. `by` null (Pending, self-registered) is no longer
+// reachable over HTTP; tests use it to stand in for registrations made before
+// 4 Dec 2026, which still go through Approvals.
+export async function createSupplier(db: Db, f: SupplierFormT, by: Principal | null) {
   const byDodla = !!by;
   if ((await db.query('select 1 from suppliers where mobile = $1', [f.mobile])).rowCount) return { error: 'This mobile number is already registered as a master supplier.' };
   if (f.gstin && (await db.query('select 1 from suppliers where gstin = $1', [f.gstin])).rowCount) return { error: 'This GSTIN is already registered.' };
@@ -83,19 +85,9 @@ const TRANSITIONS: Record<Status, Partial<Record<Status, string>>> = {
   Rejected: { Active: 'Approved' }, // web app: a rejected registration can still be approved, with a note
 };
 
-// registerLimit: self-registrations per IP per minute.
-export function supplierRoutes(app: FastifyInstance, db: Db, registerLimit: number) {
-  // ── self-registration (public) ───────────────────────────────────────────
-  app.post('/suppliers/register', { config: { rateLimit: { max: registerLimit, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const p = SupplierForm.safeParse(req.body);
-    if (!p.success) return bad(reply, 400, firstIssue(p.error));
-    const r = await createSupplier(db, p.data, null);
-    if ('error' in r) return bad(reply, 409, r.error!);
-    const device = (req.body as { device?: string })?.device === 'computer' ? 'computer' : 'phone';
-    const session = await createSession(db, 'supplier', r.id, device);
-    return reply.code(201).send({ ...session, supplier: await details(db, r.id, true) });
-  });
-
+// Only Dodla staff create master suppliers (POST /suppliers). Self-registration
+// was removed on 4 Dec 2026: only accounts Dodla creates can sign in.
+export function supplierRoutes(app: FastifyInstance, db: Db) {
   // ── the signed-in supplier's own record ──────────────────────────────────
   app.get('/me/supplier', { preHandler: supplierOnly(db) }, async req => details(db, req.principal!.id, true));
 
