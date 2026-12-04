@@ -1,82 +1,56 @@
+// Approvals on a phone (the prototype's mApprovals; reference shot d02):
+// "‹ Home", the count, then one card per kind (Repayments, Invoices,
+// Suppliers). An invoice or repayment opens its sheet; a new supplier opens
+// its KYC page.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
 
-import { Btn, Card, Chips, ErrorBox, Field, Loading, Muted, Screen } from '@/components/ui';
-import { useSession } from '@/ctx';
-import { api } from '@/lib/api';
-import { dayText, inr, mt } from '@/lib/format';
-import { can } from '@/lib/perm';
+import { InvoiceSheet } from '@/components/staff/invoice-sheet';
+import { goBack, inr, MCard, MRow, plural, qty } from '@/components/staff/kit';
+import { RepaymentSheet, type Rep } from '@/components/staff/money-sheets';
+import type { InvRow } from '@/components/staff/supply';
+import { Back, ErrorBox, Loading, PageHead, Screen } from '@/components/ui';
+import type { SupplierSummary } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
-import { usePalette } from '@/lib/use-palette';
 
-interface InvRow { id: number; invNo: string; date: string; total: number; kg: number; status: string; supplierId: number; supplier: string }
-interface RepRow { id: number; date: string; amount: number; mode: string; utr: string | null; status: string; supplierId: number; supplier: string }
-
-// What waits for Dodla: invoices to accept (decide roles) and repayments to
-// approve (pay roles) — web app Approvals.
 export default function Approvals() {
-  const [seg, setSeg] = useState<'inv' | 'rep'>('inv');
-  return (
-    <Screen>
-      <Chips options={[{ value: 'inv', label: 'Invoices' }, { value: 'rep', label: 'Repayments' }] as const} value={seg} onChange={setSeg} />
-      {seg === 'inv' ? <Invoices /> : <Repayments />}
-    </Screen>
-  );
-}
-
-function Invoices() {
-  const c = usePalette();
   const sub = useLoad<InvRow[]>('/invoices?status=Submitted');
   const clar = useLoad<InvRow[]>('/invoices?status=Clarification%20needed');
-  if (!sub.data || !clar.data) return sub.error ? <ErrorBox>{sub.error}</ErrorBox> : <Loading />;
-  const rows = [...sub.data, ...clar.data];
-  if (!rows.length) return <Muted>No invoices are waiting.</Muted>;
-  return (
-    <View style={{ gap: 10 }}>
-      {rows.map(i => (
-        <Pressable key={i.id} onPress={() => router.push(`/approvals/invoice/${i.id}`)} accessibilityRole="button"
-          style={({ pressed }) => ({ padding: 14, borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, opacity: pressed ? 0.7 : 1, gap: 2 })}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: c.ink, fontWeight: '700', fontSize: 16 }}>{i.supplier}</Text>
-            <Text style={{ color: c.ink, fontWeight: '700' }}>{inr(i.total)}</Text>
-          </View>
-          <Text style={{ color: c.muted }}>{i.invNo} · {dayText(i.date)} · {mt(i.kg)}</Text>
-          <Text style={{ color: i.status === 'Submitted' ? c.amber : c.muted }}>{i.status === 'Submitted' ? 'Waiting for Dodla' : 'Asked the supplier for details'} ›</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
+  const reps = useLoad<Rep[]>('/dodla-repayments?status=Submitted');
+  const sups = useLoad<SupplierSummary[]>('/suppliers?status=Pending');
+  const [inv, setInv] = useState<number | null>(null);
+  const [rep, setRep] = useState<Rep | null>(null);
+  const reload = () => { sub.reload(); clar.reload(); reps.reload(); sups.reload(); };
+  const ready = sub.data && clar.data && reps.data && sups.data;
+  const invs = [...(sub.data ?? []), ...(clar.data ?? [])];
+  const n = invs.length + (reps.data?.length ?? 0) + (sups.data?.length ?? 0);
 
-function Repayments() {
-  const { me, token } = useSession();
-  const { data, error, reload } = useLoad<RepRow[]>('/dodla-repayments?status=Submitted');
-  if (!data) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />;
-  if (!data.length) return <Muted>No repayments are waiting.</Muted>;
-  return <View style={{ gap: 10 }}>{data.map(r => <RepCard key={r.id} r={r} canDecide={can(me, 'pay')} token={token!} onDone={reload} />)}</View>;
-}
-
-function RepCard({ r, canDecide, token, onDone }: { r: RepRow; canDecide: boolean; token: string; onDone: () => void }) {
-  const [note, setNote] = useState(''), [busy, setBusy] = useState(''), [err, setErr] = useState('');
-  const decide = async (decision: 'Approved' | 'Rejected') => {
-    setBusy(decision); setErr('');
-    try { await api(`/dodla-repayments/${r.id}/review`, { body: { decision, note }, token }); onDone(); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(''); }
-  };
   return (
-    <Card title={`${r.supplier} · ${inr(r.amount)}`}>
-      <Muted small>{dayText(r.date)} · {r.mode}{r.utr ? ` · UTR ${r.utr}` : ''}</Muted>
-      {canDecide ? (
+    <Screen onRefresh={reload} refreshing={!!ready && (sub.loading || reps.loading)}>
+      <Back label="Home" onPress={() => goBack('/')} />
+      <PageHead title="Approvals" sub={ready ? (n ? `${plural(n, 'item waiting', 'items waiting')}. Tap one to see it, then approve or reject.` : 'Nothing is waiting for you.') : ' '} />
+      <ErrorBox>{sub.error || reps.error || sups.error}</ErrorBox>
+      {!ready ? <Loading /> : (
         <>
-          <Field label="Note" hint="needed to reject" value={note} onChangeText={setNote} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}><Btn small kind="good" label="Approve" busy={busy === 'Approved'} disabled={!!busy} onPress={() => decide('Approved')} /></View>
-            <View style={{ flex: 1 }}><Btn small kind="bad" label="Reject" busy={busy === 'Rejected'} disabled={!!busy} onPress={() => decide('Rejected')} /></View>
-          </View>
-          <ErrorBox>{err}</ErrorBox>
+          {reps.data!.length ? (
+            <MCard title={`Repayments · ${reps.data!.length}`}>
+              {reps.data!.map((r, k) => <MRow key={r.id} first={k === 0} title={r.supplier} sub={`Repayment to Dodla · ${r.mode}`} fig={inr(r.amount)} onPress={() => setRep(r)} />)}
+            </MCard>
+          ) : null}
+          {invs.length ? (
+            <MCard title={`Invoices · ${invs.length}`}>
+              {invs.map((i, k) => <MRow key={i.id} first={k === 0} title={i.invNo} sub={`${i.supplier} · ${qty(i.kg)}${i.status === 'Clarification needed' ? ' · asked for details' : ''}`} fig={inr(i.total)} onPress={() => setInv(i.id)} />)}
+            </MCard>
+          ) : null}
+          {sups.data!.length ? (
+            <MCard title={`Suppliers · ${sups.data!.length}`}>
+              {sups.data!.map((x, k) => <MRow key={x.id} first={k === 0} title={x.name} sub={`New registration · ${x.district || x.city || '—'}`} onPress={() => router.push(`/suppliers/${x.id}/kyc`)} />)}
+            </MCard>
+          ) : null}
         </>
-      ) : <Muted small>Admin or Accounts approve repayments.</Muted>}
-    </Card>
+      )}
+      <InvoiceSheet id={inv} onClose={() => setInv(null)} onDone={reload} />
+      <RepaymentSheet rep={rep} onClose={() => setRep(null)} onDone={reload} />
+    </Screen>
   );
 }

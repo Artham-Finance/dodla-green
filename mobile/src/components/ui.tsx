@@ -417,7 +417,7 @@ export function Loading() {
 }
 
 // ── bottom sheet (.dw .panel on the phone: rises from the bottom) ──────────
-export function Sheet({ visible, onClose, title, children, footer }: PropsWithChildren<{ visible: boolean; onClose: () => void; title?: string; footer?: ReactNode }>) {
+export function Sheet({ visible, onClose, title, sub, children, footer }: PropsWithChildren<{ visible: boolean; onClose: () => void; title?: string; sub?: string | null; footer?: ReactNode }>) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -425,7 +425,7 @@ export function Sheet({ visible, onClose, title, children, footer }: PropsWithCh
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         <View style={[s.sheet, { paddingBottom: 18 + insets.bottom }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-            <View style={{ flex: 1 }}>{title ? <T display w={700} size={19}>{title}</T> : null}</View>
+            <View style={{ flex: 1 }}>{title ? <T display w={700} size={sub ? 21 : 19}>{title}</T> : null}{sub ? <T size={13.5} color={C.muted} style={{ marginTop: 3 }}>{sub}</T> : null}</View>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={s.sheetX}><Icon name="x" size={20} color={C.muted} /></Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 4 }}>{children}</ScrollView>

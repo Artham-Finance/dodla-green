@@ -1,107 +1,115 @@
+// Ledger (prototype sAccount): Farmer | Own account. Farmer is the farmer
+// register (FM code · mobile · name); Own account is the account with Dodla
+// written as a sum, then own expenses by category. Reference: s06, s07, s07b.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Card, Chips, ErrorBox, Loading, Muted, Screen, SumRow } from '@/components/ui';
+import { IconBtn } from '@/components/sup/parts';
+import { Btn, Card, Chev, ErrorBox, ListCard, Loading, PageHead, Screen, Seg, StmtRow, T } from '@/components/ui';
+import { C, fontFor } from '@/constants/theme';
+import { useSession } from '@/ctx';
 import type { Books, FarmerRow } from '@/lib/books';
-import { dayText, inr, mt } from '@/lib/format';
+import { inr } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import type { Masters, SupplierDetail } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
-import { usePalette } from '@/lib/use-palette';
 
-// Ledger: Farmers (each with its balance) and Own account (the account with
-// Dodla, and own expenses by category) — web app supplier Ledger.
+type SegV = 'farmer' | 'own';
+let lastSeg: SegV = 'farmer'; // the prototype keeps the chosen sub-tab while the app is open
+
 export default function Ledger() {
   const { t } = useI18n();
-  const [seg, setSeg] = useState<'farmers' | 'own'>('farmers');
+  const [seg, setSegState] = useState<SegV>(lastSeg);
+  const setSeg = (v: SegV) => { lastSeg = v; setSegState(v); };
+  const sup = useLoad<SupplierDetail>('/me/supplier');
   return (
     <Screen>
-      <Chips options={[{ value: 'farmers', label: t('Farmers') }, { value: 'own', label: t('Own account') }] as const} value={seg} onChange={setSeg} />
-      {seg === 'farmers' ? <Farmers /> : <OwnAccount />}
+      <PageHead title={t('Ledger')} sub={sup.data ? sup.data.tradeName || sup.data.name : ' '} />
+      <Seg options={[{ value: 'farmer', label: t('Farmer') }, { value: 'own', label: t('Own account') }] as const} value={seg} onChange={setSeg} />
+      {seg === 'farmer' ? <Farmers /> : <OwnAccount />}
     </Screen>
   );
 }
 
+// ── Farmer: the register, sorted by FM code ──
 function Farmers() {
-  const c = usePalette();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data, error } = useLoad<FarmerRow[]>('/farmers');
   const [q, setQ] = useState('');
-  if (!data) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />;
-  const s = q.trim().toLowerCase();
-  const list = data.filter(f => !s || f.name.toLowerCase().includes(s) || f.code.toLowerCase().includes(s) || f.mobile.includes(s));
+  const k = q.trim().toLowerCase();
+  const list = (data ?? []).filter(f => !k || `${f.name} ${f.village} ${f.code}`.toLowerCase().includes(k) || (/\d/.test(k) && f.mobile.includes(k.replace(/\D/g, ''))))
+    .sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
   return (
-    <View style={{ gap: 10 }}>
-      <TextInput value={q} onChangeText={setQ} placeholder={t('Search')} placeholderTextColor={c.muted} accessibilityLabel={t('Search')}
-        style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 10, color: c.ink, backgroundColor: c.card, fontSize: 16 }} />
-      {list.length === 0 ? <Muted>{t('No farmers yet.')}</Muted> : list.map(f => (
-        <Pressable key={f.id} onPress={() => router.push(`/ledger/farmer/${f.id}`)} accessibilityRole="button"
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, opacity: pressed ? 0.7 : 1 })}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: c.ink, fontWeight: '700', fontSize: 16 }}>{f.name}</Text>
-            <Text style={{ color: c.muted }}>{f.code} · {f.mobile.slice(0, 5)} {f.mobile.slice(5)} · {f.village}</Text>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            {f.outstanding ? <><Text style={{ color: c.ink, fontWeight: '700' }}>{inr(f.outstanding)}</Text><Text style={{ color: c.muted, fontSize: 12 }}>{t('Outstanding')}</Text></>
-              : f.payable ? <><Text style={{ color: c.amber, fontWeight: '700' }}>{inr(f.payable)}</Text><Text style={{ color: c.amber, fontSize: 12 }}>{t('Payable to farmer')}</Text></>
-              : <Text style={{ color: c.muted }}>₹0</Text>}
-          </View>
-        </Pressable>
-      ))}
-    </View>
+    <>
+      <TextInput value={q} onChangeText={setQ} placeholder={t('Search name, village, code or mobile')} placeholderTextColor={C.muted}
+        accessibilityLabel={t('Search farmers')} autoCorrect={false} style={[st.search, { fontFamily: fontFor(400, { tamil: lang === 'ta' }) }]} />
+      {!data ? (error ? <ErrorBox>{error}</ErrorBox> : <Loading />) : list.length ? (
+        <ListCard style={{ paddingVertical: 2 }}>
+          {list.map((f, i) => (
+            <Pressable key={f.id} onPress={() => router.push(`/ledger/farmer/${f.id}`)} accessibilityRole="button" accessibilityLabel={`${f.name} ${f.code}`}
+              style={({ pressed }) => [st.reg, i === 0 && { borderTopWidth: 0 }, pressed && { backgroundColor: C.sunk }]}>
+              <T mono size={13.5} color={C.muted} lines={1} style={{ width: 68 }}>{f.code}</T>
+              <T mono size={13.5} color={C.muted} lines={1} style={{ width: 82 }}>{f.mobile.length === 10 ? `${f.mobile.slice(0, 5)} ${f.mobile.slice(5)}` : f.mobile}</T>
+              <T w={700} size={15.5} lines={1} style={{ flex: 1, minWidth: 0 }}>{f.name}{f.active ? '' : <T size={15} color={C.muted}> · {t('Inactive')}</T>}</T>
+              <Chev size={16} />
+            </Pressable>
+          ))}
+        </ListCard>
+      ) : <T color={C.muted} center style={{ paddingVertical: 22 }}>{k ? t('No farmer matches.') : t('No farmers yet. Register your first farmer.')}</T>}
+    </>
   );
 }
 
-// Received from Dodla − Supplied to Dodla − Repaid to Dodla (± adjustments)
-// = Outstanding to Dodla; negative reads "Dodla owes you" (30 Nov rule).
+// ── Own account: Received − Supplied − Repaid = Outstanding to Dodla ──
 function OwnAccount() {
-  const c = usePalette();
   const { t } = useI18n();
+  const { me } = useSession();
   const { data: b, error } = useLoad<Books>('/me/books');
+  const { data: m } = useLoad<Masters>('/masters');
   if (!b) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />;
-  const a = b.account, received = a.funds + a.paid, owed = -a.net;
-  const waitingInv = b.invoices.filter(i => i.status === 'Submitted' || i.status === 'Clarification needed');
-  const waitingRep = b.repayments.filter(r => r.status === 'Submitted');
-  const byCat = new Map<string, number>();
-  for (const e of b.ownExpenses) if (e.status !== 'Rejected') byCat.set(e.category ?? e.categoryId, (byCat.get(e.category ?? e.categoryId) ?? 0) + e.amount);
+  const a = b.account, owed = -a.net, active = me?.status === 'Active';
+  const list = (k: string, cat?: string) => () => router.push({ pathname: '/ledger/own-list', params: cat !== undefined ? { k, cat } : { k } });
+  // one line per category: every active category, and any old one with entries
+  const own = b.ownExpenses.filter(e => e.status !== 'Rejected');
+  const cats = (m?.supplierCategories ?? []).map(c => ({ id: c.id, en: c.en, active: c.active }));
+  for (const e of own) if (!cats.some(c => c.id === e.categoryId)) cats.push({ id: e.categoryId, en: e.category ?? e.categoryId, active: false });
+  const rows = cats.map(c => ({ c, v: own.filter(e => e.categoryId === c.id).reduce((x, e) => x + e.amount, 0) })).filter(x => x.v || x.c.active);
+  const tot = rows.reduce((x, r) => x + r.v, 0);
   return (
-    <View style={{ gap: 12 }}>
+    <>
       <Card title={t('Account with Dodla')}>
-        <SumRow k={t('Received from Dodla')} v={received} />
-        <SumRow sign="−" k={t('Supplied to Dodla')} v={a.accepted} />
-        <SumRow sign="−" k={t('Repaid to Dodla')} v={a.repd} />
-        {a.adjCr ? <SumRow sign="−" k={t('Credit adjustments')} v={a.adjCr} /> : null}
-        {a.adjDr ? <SumRow sign="+" k={t('Debit adjustments')} v={a.adjDr} /> : null}
-        {owed >= 0
-          ? <SumRow k={t('Outstanding to Dodla')} v={owed} strong />
-          : <SumRow k={t('Dodla owes you')} v={-owed} strong tone={c.good} />}
-        {waitingInv.length ? <Muted small>{t('Waiting')}: {waitingInv.length} · {inr(a.pendVal)} {t('Invoices')}</Muted> : null}
-        {waitingRep.length ? <Muted small>{t('Waiting')}: {inr(a.repPendVal)} {t('Repay Dodla')}</Muted> : null}
-      </Card>
-
-      <Card title={t('Invoices')}>
-        {b.invoices.length === 0 ? <Muted small>—</Muted> : b.invoices.map(i => (
-          <Pressable key={i.id} onPress={() => router.push({ pathname: '/ledger/invoice', params: { id: String(i.id) } })} accessibilityRole="button"
-            style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
-            <View><Text style={{ color: c.ink, fontWeight: '600' }}>{i.invNo}</Text><Muted small>{dayText(i.date)} · {mt(i.kg)} · {t(i.status)}</Muted></View>
-            <Text style={{ color: i.status === 'Clarification needed' ? c.amber : c.ink, fontWeight: '600' }}>{inr(i.status === 'Accepted' ? i.acceptedValue : i.total)} ›</Text>
-          </Pressable>
-        ))}
-      </Card>
-
-      <Card title={t('Funds received from Dodla')}>
-        {b.funds.length === 0 ? <Muted small>{t('Nothing received from Dodla yet.')}</Muted> : b.funds.map(f => (
-          <View key={f.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
-            <Muted small>{dayText(f.date)} · {f.kind === 'settlement' ? t('Settlement') : t('Funds')} · {f.utr}</Muted>
-            <Text style={{ color: c.ink, fontWeight: '600' }}>{inr(f.amount)}</Text>
+        <View>
+          <StmtRow first label={t('Received from Dodla')} value={inr(a.funds + a.paid)} onPress={list('recv')} />
+          <StmtRow op="−" label={t('Supplied to Dodla')} value={inr(a.accepted)} onPress={list('supd')} />
+          <StmtRow op="−" label={t('Repaid to Dodla')} value={inr(a.repd)} onPress={list('repd')} />
+          {a.adjCr || a.adjDr ? <StmtRow op="−" label={t('Adjustments (credit − debit)')} value={inr(a.adjCr - a.adjDr)} /> : null}
+          {owed >= 1 ? <StmtRow op="=" eq label={t('Outstanding to Dodla')} value={inr(owed)} />
+            : owed <= -1 ? <StmtRow op="=" eq amber label={t('Dodla owes you')} value={inr(-owed)} />
+            : <StmtRow op="=" eq label={t('Settled')} value={inr(0)} />}
+        </View>
+        {a.pendN || a.repPendN ? (
+          <View style={{ marginTop: 8 }}>
+            {a.pendN ? <T size={14} color={C.muted}>{t('Invoices waiting for acceptance: {n} ({a})', { n: a.pendN, a: inr(a.pendVal) })}</T> : null}
+            {a.repPendN ? <T size={14} color={C.muted}>{t('Repayments waiting for approval: {n} ({a})', { n: a.repPendN, a: inr(a.repPendVal) })}</T> : null}
           </View>
-        ))}
+        ) : null}
       </Card>
+      {active && owed >= 1 ? <Btn label={t('Repay Dodla')} onPress={() => router.push('/ledger/repay-dodla')} /> : null}
 
       <Card title={t('Own expenses')}>
-        {byCat.size === 0 ? <Muted small>—</Muted> : [...byCat].map(([k, v]) => <SumRow key={k} k={t(k)} v={v} />)}
-        {byCat.size ? <SumRow k={t('Total')} v={b.fundsInHand.ownExpenses} strong /> : null}
+        <View>
+          {rows.map((r, i) => <StmtRow key={r.c.id} first={i === 0} op={i ? '+' : ''} label={t(r.c.en)} value={inr(r.v)} onPress={list('ownx', r.c.id)} />)}
+          <StmtRow op="=" eq first={!rows.length} label={t('Total own expenses')} value={inr(tot)} onPress={list('ownx', '')} />
+        </View>
+        <T size={14} color={C.muted} style={{ marginTop: 8 }}>{t('Your own costs. Kept apart from the account with Dodla.')}</T>
       </Card>
-    </View>
+      {active ? <IconBtn block icon="plus" label={t('Add own expense')} onPress={() => router.push('/ledger/own-expense')} /> : null}
+    </>
   );
 }
+
+const st = StyleSheet.create({
+  search: { borderWidth: 1, borderColor: C.line, backgroundColor: C.card, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, fontSize: 15, color: C.ink, width: '100%' },
+  reg: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, borderTopWidth: 1, borderColor: C.line },
+});

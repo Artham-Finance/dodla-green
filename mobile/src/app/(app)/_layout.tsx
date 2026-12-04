@@ -5,7 +5,7 @@
 // - the round + button with the sheet of add actions (suppliers, .fab)
 // Every other screen is a hidden route; the bar highlights the tab it
 // belongs to, as the prototype does.
-import { router, usePathname, type Href } from 'expo-router';
+import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -30,16 +30,22 @@ export default function AppLayout() {
       <AppHeader lang={!staff} gear={staff && can(me, 'master')} onSignOut={() => { signOut(); }} />
       <Tabs backBehavior="history" tabBar={() => <TabBar staff={staff} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.bg } }}>
         <Tabs.Screen name="index" />
-        {HIDDEN.map(n => <Tabs.Screen key={n} name={n} options={{ href: null }} />)}
+        {/* not href: null — in expo-router 58 that also redirects visits to the
+            route back to the first tab. The custom bar only shows two tabs. */}
+        {HIDDEN.map(n => <Tabs.Screen key={n} name={n} />)}
       </Tabs>
       {!staff ? <Fab active={me?.status === 'Active'} /> : null}
     </View>
   );
 }
 
-// which tab a screen belongs to
-function tabOf(path: string, staff: boolean): string {
+// which tab a screen belongs to. A form opened from the + button stays under
+// the tab it was opened from (the prototype highlights Home for a form opened
+// on Home), although the form routes live under /ledger.
+const FORMS = /^\/ledger\/(farmer-new|pay|buy|repay|invoice|own-expense)$/;
+function tabOf(path: string, staff: boolean, from?: string): string {
   if (staff) return /^\/(reports|suppliers)/.test(path) ? 'reports' : 'home';
+  if (FORMS.test(path) && from === 'home') return 'home';
   return /^\/ledger/.test(path) ? 'ledger' : 'home';
 }
 
@@ -47,7 +53,8 @@ function TabBar({ staff }: { staff: boolean }) {
   const path = usePathname();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
-  const cur = tabOf(path, staff);
+  const { from } = useGlobalSearchParams<{ from?: string }>();
+  const cur = tabOf(path, staff, from);
   const tabs: [string, string, IconName, Href][] = staff
     ? [['home', 'Home', 'home', '/'], ['reports', 'Reports', 'ledger', '/reports']]
     : [['home', t('Home'), 'home', '/'], ['ledger', t('Ledger'), 'ledger', '/ledger']];
@@ -77,19 +84,19 @@ function Fab({ active }: { active: boolean }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   if (!active || (path !== '/' && path !== '/ledger')) return null;
-  const go = (href: Href) => { setOpen(false); router.push(href); };
-  const farmerActs: [string, IconName, Href][] = [
+  const go = (href: string) => { setOpen(false); router.push({ pathname: href as never, params: path === '/' ? { from: 'home' } : {} }); };
+  const farmerActs: [string, IconName, string][] = [
     [t('Add a farmer'), 'userplus', '/ledger/farmer-new'],
     [t('Pay farmer'), 'cash', '/ledger/pay'],
     [t('Buy from farmer'), 'plant', '/ledger/buy'],
     [t('Repayment'), 'refund', '/ledger/repay'],
   ];
-  const otherActs: [string, IconName, Href][] = [
+  const otherActs: [string, IconName, string][] = [
     [t('Invoice to Dodla'), 'fileinv', '/ledger/invoice'],
     [t('Own expense'), 'purse', '/ledger/own-expense'],
   ];
   const bottom = 84 + insets.bottom;
-  const act = ([label, icon, href]: [string, IconName, Href], grey: boolean) => (
+  const act = ([label, icon, href]: [string, IconName, string], grey: boolean) => (
     <Pressable key={label} onPress={() => go(href)} accessibilityRole="button" style={({ pressed }) => [s.act, pressed && { backgroundColor: C.sunk }]}>
       <IconTile name={icon} grey={grey} />
       <T size={16} style={{ flex: 1 }}>{label}</T>

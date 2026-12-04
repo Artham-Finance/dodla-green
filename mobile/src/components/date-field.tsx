@@ -20,7 +20,7 @@ export function DateField({ label, value, onChange, max }: { label: string; valu
         {createElement('input', {
           type: 'date', value, max, 'aria-label': label,
           onChange: (e: { target: { value: string } }) => e.target.value && onChange(e.target.value),
-          style: { ...box, borderStyle: 'solid', fontSize: 16, fontFamily: 'NotoSans_400Regular', color: C.ink, width: '100%', boxSizing: 'border-box', height: 48 },
+          style: { ...box, paddingTop: 11, paddingBottom: 11, paddingLeft: 12, paddingRight: 12, borderStyle: 'solid', fontSize: 16, fontFamily: 'NotoSans_400Regular', color: C.ink, width: '100%', boxSizing: 'border-box', height: 48 },
         })}
       </View>
     );

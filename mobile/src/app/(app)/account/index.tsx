@@ -1,51 +1,47 @@
-import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+// Settings, from the gear in the header (the prototype's settingsDw;
+// reference shot d15): Admin only, two cards: Users and Masters.
+import { router, type Href } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Btn, Card, Chips, KV, Muted, Screen } from '@/components/ui';
+import { goBack } from '@/components/staff/kit';
+import { Back, Chev, Icon, KV, Card, PageHead, Screen, T } from '@/components/ui';
+import { C } from '@/constants/theme';
+import type { IconName } from '@/constants/icons';
 import { useSession } from '@/ctx';
-import { API_BASE } from '@/lib/api';
 import { can } from '@/lib/perm';
 import { ROLE_LABEL } from '@/lib/types';
-import { useI18n } from '@/lib/i18n';
-import { usePalette } from '@/lib/use-palette';
 
-export default function Account() {
-  const c = usePalette();
-  const { me, signOut } = useSession();
-  const { lang, setLang, t } = useI18n();
+const LINKS: [Href, IconName, string, string][] = [
+  ['/account/users', 'users', 'Users', 'Dodla staff accounts, roles and passwords'],
+  ['/account/masters', 'ledger', 'Masters', 'Raw materials, expense categories, Dodla bank accounts'],
+];
+
+export default function Settings() {
+  const { me } = useSession();
   if (!me) return null;
-  const links: [string, string, '/account/users' | '/account/masters'][] = [
-    ['Users', 'Dodla staff accounts, roles and passwords', '/account/users'],
-    ['Master lists', 'Raw materials, expense categories, Dodla bank accounts', '/account/masters'],
-  ];
   return (
     <Screen>
-      <Card>
-        <KV k="Name" v={me.name} />
-        <KV k="User ID" v={me.login} />
-        <KV k={me.kind === 'staff' ? 'Role' : 'Status'} v={me.kind === 'staff' ? ROLE_LABEL[me.role!] : me.status} />
-      </Card>
-      {can(me, 'master') ? (
-        <Card title="Settings · Admin only">
-          {links.map(([title, sub, href]) => (
-            <Pressable key={href} onPress={() => router.push(href)} accessibilityRole="button"
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: c.ink, fontWeight: '700', fontSize: 16 }}>{title}</Text>
-                <Muted small>{sub}</Muted>
-              </View>
-              <Text style={{ color: c.muted, fontSize: 20 }}>›</Text>
-            </Pressable>
-          ))}
-        </Card>
-      ) : null}
-      {me.kind === 'supplier' ? (
+      <Back onPress={() => goBack('/')} />
+      <PageHead title="Settings" sub={can(me, 'master') ? 'Admin only' : `${me.name} · ${me.role ? ROLE_LABEL[me.role] : me.login}`} />
+      {can(me, 'master') ? LINKS.map(([href, icon, title, sub]) => (
+        <Pressable key={title} onPress={() => router.push(href)} accessibilityRole="button" style={({ pressed }) => [s.card, pressed && { backgroundColor: C.sunk }]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name={icon} size={18} color={C.ink} /><T w={700} size={16}>{title}</T></View>
+            <T size={14} color={C.muted}>{sub}</T>
+          </View>
+          <Chev size={16} color={C.ink} />
+        </Pressable>
+      )) : (
         <Card>
-          <Chips label="Language · மொழி" options={[{ value: 'en', label: 'English' }, { value: 'ta', label: 'தமிழ்' }] as const} value={lang} onChange={setLang} />
+          <KV first k="Name" v={me.name} />
+          <KV k="User ID" v={me.login} />
+          {me.role ? <KV k="Role" v={ROLE_LABEL[me.role]} /> : null}
         </Card>
-      ) : null}
-      <Btn label={t('Sign out')} kind="bad" onPress={signOut} />
-      <Muted small>Server: {API_BASE}</Muted>
+      )}
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  card: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 18, paddingVertical: 16, paddingHorizontal: 16 },
+});
