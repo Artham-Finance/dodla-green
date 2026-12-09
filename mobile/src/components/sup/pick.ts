@@ -7,7 +7,7 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<string | 
   if (source === 'camera') {
     const p = await ImagePicker.requestCameraPermissionsAsync();
     if (!p.granted) {
-      notify('Camera not allowed', 'Allow Dodla Green to use the camera in your phone’s Settings, or choose a photo from the gallery.');
+      notify('Camera not allowed', 'Allow DNP RM to use the camera in your phone’s Settings, or choose a photo from the gallery.');
       return null;
     }
   }

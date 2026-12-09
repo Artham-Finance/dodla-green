@@ -92,8 +92,8 @@ function Fab({ active }: { active: boolean }) {
     [t('Buy from farmer'), 'plant', '/ledger/buy'],
     [t('Repayment'), 'refund', '/ledger/repay'],
   ];
+  // Invoice to Dodla removed (9 Dec 2026, client)
   const otherActs: [string, IconName, string][] = [
-    [t('Invoice to Dodla'), 'fileinv', '/ledger/invoice'],
     [t('Own expense'), 'purse', '/ledger/own-expense'],
   ];
   const bottom = 84 + insets.bottom;

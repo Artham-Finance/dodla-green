@@ -69,12 +69,12 @@ function sampleDoc(kind) {
     line('e-Way Bill', 52, 36, true); line('E-Way Bill No: 3418 2296 0571', 100); line('Generated Date: ' + dmy(TODAY) + ' 07:42 AM', 140); line('Document No: FB-412', 180);
     line('From (Consignor): ' + f.name.replace(/\./g, '') + ', ' + f.village, 230); line('GSTIN of Supplier: URP', 268);
     line('To (Consignee): ' + sp.name, 310); line('GSTIN of Recipient: ' + (sp.gstin || 'URP'), 348);
-    line('HSN: 0910   Fresh turmeric', 395); line('Quantity: ' + kg.toLocaleString('en-IN') + ' KGS', 440, 28, true);
+    line('HSN: 0910   Raw Material', 395); line('Quantity: ' + kg.toLocaleString('en-IN') + ' KGS', 440, 28, true);
     line('Taxable Value: ' + v, 485); line('Total Invoice Value: ' + v, 528, 28, true); line('Vehicle No: TN 39 BX 4471', 580, 28, true);
   } else if (kind === 'inv') {
     line('TAX INVOICE', 50, 34, true); line(sp.name, 92, 28, true); line('GSTIN: ' + (sp.gstin || '33ABCPM4821K1Z5'), 128, 22);
     line('Invoice No: SMT/26-27/141     Invoice Date: ' + dmy(TODAY), 175); line('Bill To: Dodla Natural Products Pvt Ltd', 215);
-    line('Dried turmeric (finger)   HSN 0910', 262); line('Quantity: 8,200 KGS    Rate: 142.00', 302);
+    line('Raw Material (dried)   HSN 0910', 262); line('Quantity: 8,200 KGS    Rate: 142.00', 302);
     line('Taxable Value: 11,64,400.00', 352); line('CGST 2.5%: 29,110.00', 392); line('SGST 2.5%: 29,110.00', 432);
     x.fillRect(40, 452, 820, 3); line('Total Invoice Value: 12,22,620.00', 500, 30, true); line('E-Way Bill No: 2219 4407 6183', 550); line('Vehicle No: TN 39 CK 2207', 595);
   } else if (kind === 'fbill') { line('SRI VINAYAGA FERTILISERS', 60, 36, true); line('Avinashi Road, Tiruppur - 641654', 100, 22); line('Bill No: 4471      Date: ' + dmy(TODAY), 150); line('Urea 45 kg x 4 bags            1,080.00', 220); line('DAP 50 kg x 2 bags             2,700.00', 265); line('Neem cake 25 kg                  720.00', 310); x.fillRect(40, 340, 820, 3); line('TOTAL Rs 4,500.00', 400, 34, true); }
@@ -93,7 +93,7 @@ function fillFrom(kind, raw) {
   const money = l => (l.match(/\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+\.\d{2}/g) || []).map(v => parseFloat(v.replace(/,/g, '')));
   const lab = re => { const l = lines.find(s => re.test(s)); if (!l) return null; const v = money(l.replace(re, ' ')); return v.length ? v[v.length - 1] : null; };
   const after = re => { const l = lines.find(s => re.test(s)); return l ? l.replace(re, '').replace(/^[\s:\-]+/, '').trim() : ''; };
-  const matOf = u => /DRIED|DRY|FINGER|POLISH|BULB/.test(u) ? 'dried' : /LEAF|LEAVES/.test(u) ? 'leaf' : /TURMERIC|HALDI|MANJAL|PASUPU/.test(u) ? 'fresh' : '';
+  const matOf = u => /DRIED|DRY|FINGER|POLISH|BULB/.test(u) ? 'dried' : /LEAF|LEAVES/.test(u) ? 'leaf' : /TURMERIC|HALDI|MANJAL|PASUPU|RAW MATERIAL/.test(u) ? 'fresh' : '';
   const qtyOf = () => { const q = text.match(/([\d,]+(?:\.\d+)?)\s*(KGS?|KILOGRAMS?|QTLS?|QUINTALS?|MTS?|TONNES?)\b/i); if (!q) return null; const v = parseFloat(q[1].replace(/,/g, '')), u = q[2].toUpperCase(); return { v, unit: u.startsWith('Q') ? 'quintal' : u.startsWith('M') || u.startsWith('T') ? 'MT' : 'kg' }; };
   const veh = () => { const v = up.match(/\b([A-Z]{2})\s?-?(\d{1,2})\s?-?([A-Z]{1,3})\s?-?(\d{3,4})\b/); return v ? `${v[1]} ${v[2]} ${v[3]} ${v[4]}` : ''; };
   const ewb = () => { const m = text.match(/(?:E-?\s*Way\s*Bill\s*No\.?|EWB\s*No\.?)\s*[:\-]?\s*([\d ]{12,16})/i); return m ? m[1].replace(/\s/g, '').slice(0, 12) : ''; };
@@ -175,7 +175,7 @@ function renderLogin() {
   $('#app').innerHTML = `<div class="fapp" lang="${S.lang}"><div class="fscreen">${loginBody()}</div></div>`;
 }
 function loginBody() {
-  const head = `<div class="lhero"><div class="heroart">${sprig(false)}<img src="${$('.logo').src}" alt="Dodla Natural Products" class="lhlogo">${sprig(false, 'flip')}</div><h1>Dodla Green</h1><p class="muted" style="margin:0">${t('Turmeric procurement through master suppliers')}</p></div>`;
+  const head = `<div class="lhero"><div class="heroart">${sprig(false)}<img src="${$('.logo').src}" alt="Dodla Natural Products" class="lhlogo">${sprig(false, 'flip')}</div><h1>DNP RM</h1><p class="muted" style="margin:0">${t('Raw Material procurement through master suppliers')}</p></div>`;
   const tabs = `<div class="portal" role="group" aria-label="Sign in as"><button data-act="ltab" data-t="sup" aria-pressed="${LG.tab === 'sup'}">${t('Master supplier')}</button><button data-act="ltab" data-t="staff" aria-pressed="${LG.tab === 'staff'}">${t('Dodla staff')}</button></div>`;
   if (LG.tab === 'staff') {
     return head + tabs + expiredNote() + `<form id="lStaff" class="fcard" novalidate>
@@ -247,6 +247,7 @@ function render() {
   if (!s) { renderLogin(); return; }
   if (s.type === 'dodla' && ['users', 'masters'].includes(S.mv) && !can('master')) S.mv = 'overview';
   const VIEWS = { overview: mOverview, funds: mFunds, reports: mReports, suppliers: mSuppliers, farmers: mFarmers, review: mReview, invoices: mInvoices, procurement: mProcurement, purchases: mPurchases, ledgers: mLedgers, users: mUsers, masters: mMasters, approvals: mApprovals, supM: mSupPage, supKyc: mSupKyc, supLst: mSupList, supMon: mSupMonth };
+  if (s.type === 'dodla' && NO_INV[S.mv]) S.mv = NO_INV[S.mv];
   if (s.type === 'dodla' && !VIEWS[S.mv]) S.mv = 'overview';
   renderShell();
   const app = $('#app');

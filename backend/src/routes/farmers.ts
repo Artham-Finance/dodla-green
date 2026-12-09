@@ -64,16 +64,17 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
   //    "Items bought from farmers"); staff pass ?supplierId= ──
   app.get('/purchases', { preHandler: signedIn }, async req => {
     const p = req.principal!;
-    const sid = p.kind === 'supplier' ? p.id : z.coerce.number().int().positive().parse((req.query as { supplierId?: string }).supplierId);
+    // staff may leave out supplierId to see every supplier's purchases (9 Dec 2026: Dodla tracks procurement from farmers)
+    const sid = p.kind === 'supplier' ? p.id : z.coerce.number().int().positive().optional().parse((req.query as { supplierId?: string }).supplierId) ?? null;
     const [pur, lines] = await Promise.all([
-      db.query(`select p.id, p.date, p.value, p.kg, p.remarks, p.scanned, f.id as "farmerId", f.name as farmer, f.code as "farmerCode"
-                  from purchases p join farmers f on f.id = p.farmer_id where p.supplier_id = $1 order by p.date desc, p.created_at desc`, [sid]).then(r => r.rows),
+      db.query(`select p.id, p.date, p.value, p.kg, p.remarks, p.scanned, f.id as "farmerId", f.name as farmer, f.code as "farmerCode", s.id as "supplierId", s.name as supplier
+                  from purchases p join farmers f on f.id = p.farmer_id join suppliers s on s.id = p.supplier_id where ($1::bigint is null or p.supplier_id = $1) order by p.date desc, p.created_at desc`, [sid]).then(r => r.rows),
       db.query(`select l.purchase_id, l.material_id as "materialId", m.en as material, l.qty, l.unit, l.kg, l.rate, l.value
-                  from purchase_lines l join purchases p on p.id = l.purchase_id join materials m on m.id = l.material_id where p.supplier_id = $1 order by l.id`, [sid]).then(r => r.rows),
+                  from purchase_lines l join purchases p on p.id = l.purchase_id join materials m on m.id = l.material_id where ($1::bigint is null or p.supplier_id = $1) order by l.id`, [sid]).then(r => r.rows),
     ]);
     const by = new Map<string, any[]>();
     for (const { purchase_id, ...l } of lines) { const k = String(purchase_id); if (!by.has(k)) by.set(k, []); by.get(k)!.push(l); }
-    return pur.map(r => ({ ...r, id: Number(r.id), farmerId: Number(r.farmerId), lines: by.get(String(r.id)) ?? [] }));
+    return pur.map(r => ({ ...r, id: Number(r.id), farmerId: Number(r.farmerId), supplierId: Number(r.supplierId), lines: by.get(String(r.id)) ?? [] }));
   });
 
   // ── Mark inactive / Reactivate (web app fActive). Past records are kept;

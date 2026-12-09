@@ -21,7 +21,7 @@ function exportWhat(w, id, kind) {
   else if (w === 'l3') exportRows('Fund-use-' + tag + '-' + TODAY, ['Date', 'Particulars', 'Reference', 'Added to balance', 'Used', 'Balance with supplier'], l3Rows(id).map(r => [r.date, l3WhatD(r), l3RefD(r), r.inn || '', r.out || '', Math.round(r.bal)]), kind);
   else if (w === 'funds') exportRows('Fund-movements-' + TODAY, ['Date', 'Master supplier', 'Code', 'Type', 'Paid out', 'UTR', 'Paid from', 'Purpose', 'By'], DB.funds.filter(f => !S.fundSup || f.supId === S.fundSup).map(f => [f.date, sup(f.supId).name, sup(f.supId).code, f.kind === 'advance' ? 'Funds sent (advance)' : 'Settlement paid', f.amount, f.utr, f.acct, f.purpose, f.by]), kind);
   else if (w === 'purchases') exportRows('Farmer-purchases-' + TODAY, ['Date', 'Farmer', 'Farmer code', 'Village', 'Master supplier', 'Material', 'Quantity (MT)', 'Value', 'E-way bill'], DB.fsup.filter(x => (!S.supF || x.supId === S.supF) && (!S.pmF || monthOf(x.date) === S.pmF)).sort((a, b) => a.date < b.date ? 1 : -1).map(x => { const f = farmer(x.farmerId); return [x.date, f.name, f.code, f.village, sup(x.supId).name, matsEn(x), Math.round(x.kg) / 1000, x.value, x.ewb || '']; }), kind);
-  else exportRows('Supplier-settlement-' + TODAY, ['Master supplier', 'Code', 'Status', 'Farmers', 'Funds sent', 'Settlement paid', 'Supply accepted', 'Adjustments', 'Net (+ Dodla owes, − with supplier)', 'Position', 'Given to farmers', 'Funds available'], liveSup().map(x => { const st = settle(x.id), u = util(x.id); return [x.name, x.code, x.status, farmRoll(x.id).active, st.funds, st.paid, st.accepted, st.adjCr - st.adjDr, Math.round(st.net), posText(st.net), u.toFarmers, u.avail]; }), kind);
+  else exportRows('Funds-position-' + TODAY, ['Master supplier', 'Code', 'Status', 'Farmers', 'Funds sent', 'Given to farmers', 'Repaid by farmers', 'Own expenses', 'Funds available', 'Bought from farmers (MT)', 'Bought from farmers (value)'], liveSup().map(x => { const u = util(x.id), fr = farmRoll(x.id); return [x.name, x.code, x.status, fr.active, u.recv, u.advGiven, u.repaid, u.ownExp, Math.round(u.avail), Math.round(fr.supKg) / 1000, fr.supVal]; }), kind);
 }
 
 /* ---------------- actions ---------------- */
@@ -203,6 +203,8 @@ document.addEventListener('submit', ev => {
   const btnVal = ev.submitter && ev.submitter.value;
   const PERM = { mInvEdit: 'decide', mSrepRev: 'pay', mSupPw: 'master', mFund: 'pay', mAdj: 'decide', mSupNew: 'decide', mSupStat: 'decide', mExpRev: 'decide', mInvRev: 'decide', mUser: 'master', mPw: 'master', mMaster: 'master', mBankAcct: 'master' };
   if (PERM[form.id] && !can(PERM[form.id])) return toast('Your role cannot make this change.');
+  // invoices, repayments to Dodla and settlement adjustments were removed (9 Dec 2026, client)
+  if (['sInv', 'sSrep', 'mInvRev', 'mInvEdit', 'mAdj', 'mSrepRev'].includes(form.id)) return;
   const SUPF = ['sFarmer', 'sAdvEd', 'sAdv', 'sRep', 'sSrep', 'sOwn', 'sPay', 'sSup', 'sInv', 'sPlan'];
   const me0 = sup(SID());
   if (SUPF.includes(form.id) && (!me0 || me0.status !== 'Active')) return toast(t('Only approved, active master suppliers can add records.'));
@@ -347,13 +349,13 @@ document.addEventListener('submit', ev => {
       save(`${s.name}: ${d === 'Active' ? (prev === 'Suspended' ? 'reactivated' : 'approved') : d === 'Suspended' ? 'suspended, past records unchanged' : 'registration rejected'}`); if (MOB()) { if (S.mv === 'supKyc' && d === 'Active') S.mv = 'supM'; render(); } else dwSup(s.id);
     },
     mFund() {
-      const sid = g('sid'), amt = num(g('amount')), kind = form.dataset.kind, s = sup(sid);
+      const sid = g('sid'), amt = num(g('amount')), kind = 'advance', s = sup(sid); // settlement payments were removed (9 Dec 2026)
       if (!s) return formErr(form, 'Choose the master supplier.'); if (!amt) return formErr(form, 'Enter the amount.');
       if (!g('utr')) return formErr(form, 'Enter the UTR. A record without a bank reference is not proof of payment.');
       const owed = Math.max(0, settle(sid).net);
       if (kind === 'settlement' && amt > owed + .5) return formErr(form, owed ? `Dodla owes ${inr(owed)} for accepted supply. Send anything above that as funds (advance).` : 'Dodla owes this supplier nothing right now. Use “Send funds” for an advance.');
       DB.funds.push({ id: uid(), supId: sid, kind, date: g('date') || TODAY, amount: amt, utr: g('utr').toUpperCase(), acct: g('acct'), purpose: g('purpose'), remarks: g('remarks'), proof: PH.fund || null, ts: Date.now(), by: me().name });
-      closeDw(); save(`${inr(amt)} ${kind === 'advance' ? 'funds sent to' : 'settlement paid to'} ${s.name} · ${posText(settle(sid).net)}`);
+      closeDw(); save(`${inr(amt)} funds sent to ${s.name} · available ${inr(util(sid).avail)}`);
     },
     mAdj() {
       const sid = g('sid'), amt = num(g('amount')); if (!amt) return formErr(form, 'Enter the amount.'); if (!g('reason')) return formErr(form, 'Enter the reason and the approval reference.');

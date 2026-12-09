@@ -16,6 +16,10 @@ const Amount = z.number().positive().max(1e10).transform(round2);
 const Id = z.object({ id: z.coerce.number().int().positive() });
 const opt = z.string().trim().max(500).optional().transform(v => v || null);
 const posText = (n: number) => (Math.abs(n) < 1 ? 'Settled' : n > 0 ? 'Dodla owes ' + inr(n) : 'Advance with supplier ' + inr(-n));
+// Removed 9 Dec 2026 (client): Dodla tracks only funds sent, advances to farmers, farmer repayments and
+// purchases from farmers. Invoices to Dodla, settlement payments, adjustments and repayments to Dodla can
+// no longer be created or decided; past records stay readable for older app builds.
+const gone = (): never => fail(410, 'This is no longer part of the app. Dodla tracks funds, farmer advances, repayments and purchases only.');
 
 // The supplier a request is about: a supplier's own; staff name it.
 function scopeSupplier(req: FastifyRequest, sid?: number): number {
@@ -41,7 +45,7 @@ async function books(db: Db | Tx, sid: number) {
   const num = (r: any) => ({ ...r, id: Number(r.id) });
   return {
     // Home card: Dodla funds still with the supplier
-    fundsInHand: { received: b.util.recv, givenToFarmers: b.util.toFarmers, ownExpenses: b.util.ownExp, available: b.util.avail },
+    fundsInHand: { received: b.util.recv, advancesGiven: b.util.advGiven, repaidByFarmers: b.util.repaid, givenToFarmers: b.util.toFarmers, ownExpenses: b.util.ownExp, available: b.util.avail },
     // Own account: what is owed to Dodla (net < 0) or what Dodla owes (net > 0)
     account: { ...b.settle, position: posText(b.settle.net) },
     farmers: { count: farmers.length, advanceOutstanding: total('outstanding'), payableToFarmers: total('payable'), kgBought: total('supKg'), valueBought: total('supVal') },
@@ -58,12 +62,15 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
   // Funds position: every supplier at a glance (staff).
   app.get('/funds-position', { preHandler: staffOnly(db) }, async () => {
     const sups = (await db.query(`select id, code, name, status from suppliers where status in ('Active', 'Suspended') order by name`)).rows;
+    const bought = new Map((await db.query(`select supplier_id, coalesce(sum(kg), 0) kg, coalesce(sum(value), 0) val from purchases group by supplier_id`)).rows.map(r => [String(r.supplier_id), { kg: Number(r.kg), val: Number(r.val) }]));
     const rows = await Promise.all(sups.map(async s => {
-      const b = await supplierBooks(db, Number(s.id));
-      return { id: Number(s.id), code: s.code, name: s.name, status: s.status, disbursed: b.util.recv, toFarmers: b.util.toFarmers, ownExpenses: b.util.ownExp, available: b.util.avail, net: b.settle.net, pendingInvoices: b.settle.pendN, pendingRepayments: b.settle.repPendN };
+      const b = await supplierBooks(db, Number(s.id)), p = bought.get(String(s.id)) ?? { kg: 0, val: 0 };
+      return { id: Number(s.id), code: s.code, name: s.name, status: s.status, disbursed: b.util.recv, advancesGiven: b.util.advGiven, repaidByFarmers: b.util.repaid, toFarmers: b.util.toFarmers, ownExpenses: b.util.ownExp, available: b.util.avail, kgBought: round3(p.kg), valueBought: round2(p.val),
+        // kept for app builds from before 9 Dec 2026
+        net: b.settle.net, pendingInvoices: 0, pendingRepayments: 0 };
     }));
-    const t = (k: 'disbursed' | 'toFarmers' | 'ownExpenses' | 'available') => round2(rows.reduce((a, r) => a + r[k], 0));
-    return { totals: { disbursed: t('disbursed'), toFarmers: t('toFarmers'), ownExpenses: t('ownExpenses'), available: t('available') }, suppliers: rows };
+    const t = (k: 'disbursed' | 'advancesGiven' | 'repaidByFarmers' | 'toFarmers' | 'ownExpenses' | 'available' | 'kgBought' | 'valueBought') => round2(rows.reduce((a, r) => a + r[k], 0));
+    return { totals: { disbursed: t('disbursed'), advancesGiven: t('advancesGiven'), repaidByFarmers: t('repaidByFarmers'), toFarmers: t('toFarmers'), ownExpenses: t('ownExpenses'), available: t('available'), kgBought: t('kgBought'), valueBought: t('valueBought') }, suppliers: rows };
   });
 
   // ── own expenses (supplier; status Recorded, no Dodla approval) ──
@@ -125,6 +132,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
   const NewInv = z.object({ invNo: z.string().trim().max(60), date: Day.optional(), lines: Lines, remarks: opt, scanned: z.boolean().default(false) });
   const linesErr = (e: z.ZodError) => (e.issues.some(i => i.path.includes('value')) ? 'Enter the value.' : e.issues.some(i => i.path[0] === 'invNo') ? 'Enter the invoice number.' : 'Enter the quantity.');
   app.post('/invoices', { preHandler: signedIn }, async (req, reply) => {
+    gone();
     const sid = mySupplierId(req);
     const b = NewInv.safeParse(req.body);
     if (!b.success) fail(400, linesErr(b.error));
@@ -149,6 +157,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
   // with a reason, and the accepted figures for an accepted one.
   const EditInv = NewInv.extend({ why: z.string().trim().max(500).optional(), acceptedKg: z.number().positive().optional(), acceptedValue: z.number().positive().optional() });
   app.patch('/invoices/:id', { preHandler: signedIn }, async req => {
+    gone();
     const { id } = Id.parse(req.params), p = req.principal!;
     const b = EditInv.safeParse(req.body);
     if (!b.success) fail(400, linesErr(b.error));
@@ -195,6 +204,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
   // reject, or ask for details. Only invoices waiting for Dodla.
   const Review = z.object({ decision: z.enum(['Accepted', 'Rejected', 'Clarification needed']), kg: z.number().positive().optional(), value: z.number().positive().optional(), note: z.string().trim().max(1000).default('') });
   app.post('/invoices/:id/review', { preHandler: staffOnly(db, 'decide') }, async req => {
+    gone();
     const { id } = Id.parse(req.params);
     const b = Review.safeParse(req.body);
     if (!b.success) fail(400, 'Choose a decision.');
@@ -220,29 +230,27 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
   });
 
   // ── funds from Dodla (pay): advance, or settlement capped at what Dodla owes ──
-  const Fund = z.object({ supplierId: z.number().int().positive(), kind: z.enum(['advance', 'settlement']), amount: Amount, date: Day.optional(), utr: z.string().trim().toUpperCase().max(40), bankAccount: opt, purpose: opt, remarks: opt });
+  const Fund = z.object({ supplierId: z.number().int().positive(), kind: z.enum(['advance', 'settlement']).default('advance'), amount: Amount, date: Day.optional(), utr: z.string().trim().toUpperCase().max(40), bankAccount: opt, purpose: opt, remarks: opt });
   app.post('/funds', { preHandler: staffOnly(db, 'pay') }, async (req, reply) => {
     const b = Fund.safeParse(req.body);
     if (!b.success) fail(400, (req.body as any)?.supplierId ? 'Enter the amount.' : 'Choose the master supplier.');
     const v = b.data;
+    if (v.kind === 'settlement') gone(); // settlement payments were removed (9 Dec 2026)
     if (!v.utr) fail(400, 'Enter the UTR. A record without a bank reference is not proof of payment.');
     const r = await tx(db, async c => {
       const s = await lockSupplier(c, v.supplierId);
       if (!['Active', 'Suspended'].includes(s.status)) fail(409, 'Funds can be sent only to an approved master supplier.');
-      if (v.kind === 'settlement') {
-        const owed = Math.max(0, (await supplierBooks(c, v.supplierId)).settle.net);
-        if (v.amount > owed + 0.5) fail(409, owed ? `Dodla owes ${inr(owed)} for accepted supply. Send anything above that as funds (advance).` : 'Dodla owes this supplier nothing right now. Use “Send funds” for an advance.');
-      }
       const x = (await c.query(`insert into funds (supplier_id, kind, date, amount, utr, bank_account, purpose, remarks, by_staff_id, by_name) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
         [v.supplierId, v.kind, v.date ?? todayIST(), v.amount, v.utr, v.bankAccount, v.purpose, v.remarks, req.principal!.id, req.principal!.name])).rows[0];
-      return { id: Number(x.id), name: s.name, position: posText((await supplierBooks(c, v.supplierId)).settle.net) };
+      return { id: Number(x.id), name: s.name, available: (await supplierBooks(c, v.supplierId)).util.avail };
     });
-    return reply.code(201).send({ id: r.id, message: `${inr(v.amount)} ${v.kind === 'advance' ? 'funds sent to' : 'settlement paid to'} ${r.name} · ${r.position}` });
+    return reply.code(201).send({ id: r.id, message: `${inr(v.amount)} funds sent to ${r.name} · available ${inr(r.available)}` });
   });
 
   // ── adjustments (decide): credit or debit with reason and approval reference ──
   const AdjB = z.object({ supplierId: z.number().int().positive(), dir: z.enum(['credit', 'debit']), amount: Amount, date: Day.optional(), reason: z.string().trim().max(500) });
   app.post('/adjustments', { preHandler: staffOnly(db, 'decide') }, async (req, reply) => {
+    gone();
     const b = AdjB.safeParse(req.body);
     if (!b.success) fail(400, 'Enter the amount.');
     if (!b.data.reason) fail(400, 'Enter the reason and the approval reference.');
@@ -259,6 +267,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
   //    Dodla (pay) approves or rejects (a note is required to reject) ──
   const SrepB = z.object({ amount: Amount, date: Day.optional(), mode: z.string().trim().min(1).max(40).default('UPI'), utr: z.string().trim().toUpperCase().max(40).optional().transform(v => v || null) });
   app.post('/dodla-repayments', { preHandler: signedIn }, async (req, reply) => {
+    gone();
     const sid = mySupplierId(req);
     const b = SrepB.safeParse(req.body);
     if (!b.success) fail(400, 'Enter the amount.');
@@ -285,6 +294,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
   });
 
   app.post('/dodla-repayments/:id/review', { preHandler: staffOnly(db, 'pay') }, async req => {
+    gone();
     const { id } = Id.parse(req.params);
     const b = z.object({ decision: z.enum(['Approved', 'Rejected']), note: z.string().trim().max(1000).default('') }).safeParse(req.body);
     if (!b.success) fail(400, 'Choose a decision.');

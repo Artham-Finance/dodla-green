@@ -59,7 +59,6 @@ describe('funds from Dodla', () => {
   test('Accounts and Admin send funds; Management cannot; a UTR is required', async () => {
     assert.equal((await fund(100, 'advance', A.id, mgmt)).statusCode, 403);
     assert.match(err(await call(ctx, 'POST', '/funds', accts, { supplierId: A.id, kind: 'advance', amount: 100, utr: '' }), 400), /Enter the UTR/);
-    assert.match(err(await fund(1000, 'settlement'), 409), /owes this supplier nothing/);
   });
   test('a supplier cannot give an advance without Dodla funds', async () => {
     const fid = (await call(ctx, 'GET', '/farmers', A.token)).json()[0].id;
@@ -157,72 +156,23 @@ describe('own expenses: two calculations', () => {
   });
 });
 
-describe('invoices and the account with Dodla', () => {
-  let inv: number;
-  test('a supplier submits; numbers are unique per supplier', async () => {
-    const r = ok(await call(ctx, 'POST', '/invoices', A.token, { invNo: 'GTC/26-27/101', date: '2026-07-15', lines: [{ materialId: 'fresh', qty: 3.96, unit: 'MT', value: 125000 }] }), 201);
-    inv = r.id; assert.equal(r.total, 125000); assert.equal(r.kg, 3960); assert.equal(r.status, 'Submitted');
-    assert.equal(err(await call(ctx, 'POST', '/invoices', A.token, { invNo: 'gtc/26-27/101', lines: [{ materialId: 'fresh', qty: 1, unit: 'kg', value: 1 }] }), 409), 'You have already submitted invoice gtc/26-27/101.');
-    ok(await call(ctx, 'POST', '/invoices', B.token, { invNo: 'GTC/26-27/101', lines: [{ materialId: 'fresh', qty: 1, unit: 'kg', value: 1 }] }), 201);
-    assert.equal((await call(ctx, 'GET', `/invoices/${inv}`, B.token)).statusCode, 404);
+describe('removed on 9 Dec 2026: invoices, settlement, adjustments, repayments to Dodla', () => {
+  const GONE = /no longer part of the app/;
+  const line = [{ materialId: 'fresh', qty: 1, unit: 'kg', value: 1 }];
+  test('nothing new can be invoiced, paid as settlement, adjusted or repaid to Dodla', async () => {
+    assert.match(err(await call(ctx, 'POST', '/invoices', A.token, { invNo: 'GTC/26-27/101', lines: line }), 410), GONE);
+    assert.match(err(await call(ctx, 'PATCH', '/invoices/1', A.token, { invNo: 'X', lines: line }), 410), GONE);
+    assert.match(err(await call(ctx, 'POST', '/invoices/1/review', mgmt, { decision: 'Accepted', kg: 1, value: 1 }), 410), GONE);
+    assert.match(err(await fund(1000, 'settlement'), 410), GONE);
+    assert.match(err(await call(ctx, 'POST', '/adjustments', mgmt, { supplierId: A.id, dir: 'credit', amount: 500, reason: 'x' }), 410), GONE);
+    assert.match(err(await call(ctx, 'POST', '/dodla-repayments', A.token, { amount: 100, mode: 'UPI' }), 410), GONE);
+    assert.match(err(await call(ctx, 'POST', '/dodla-repayments/1/review', accts, { decision: 'Approved' }), 410), GONE);
   });
-  test('asking for details needs a note; the supplier must reply', async () => {
-    assert.equal(err(await call(ctx, 'POST', `/invoices/${inv}/review`, mgmt, { decision: 'Clarification needed' }), 400), 'Add a note so the master supplier knows what to fix.');
-    ok(await call(ctx, 'POST', `/invoices/${inv}/review`, mgmt, { decision: 'Clarification needed', note: 'E-way bill copy is missing.' }));
-    const body = { invNo: 'GTC/26-27/101', date: '2026-07-15', lines: [{ materialId: 'fresh', qty: 3.96, unit: 'MT', value: 125000 }] };
-    assert.equal(err(await call(ctx, 'PATCH', `/invoices/${inv}`, A.token, body), 400), 'Write a reply for Dodla.');
-    const r = ok(await call(ctx, 'PATCH', `/invoices/${inv}`, A.token, { ...body, remarks: 'Attached now' }));
-    assert.equal(r.status, 'Submitted'); assert.equal(r.history.at(-1).note, 'Reply: Attached now');
-  });
-  test('Accounts cannot accept; a reduced acceptance needs a note', async () => {
-    assert.equal((await call(ctx, 'POST', `/invoices/${inv}/review`, accts, { decision: 'Accepted', kg: 3960, value: 125000 })).statusCode, 403);
-    assert.match(err(await call(ctx, 'POST', `/invoices/${inv}/review`, mgmt, { decision: 'Accepted', kg: 3840, value: 121250 }), 400), /Add a note explaining why/);
-    assert.match(err(await call(ctx, 'POST', `/invoices/${inv}/review`, mgmt, { decision: 'Accepted', kg: 3960, value: 130000, note: 'x' }), 400), /cannot be more than the invoice/);
-    const before = (await books()).account.net;
-    const r = ok(await call(ctx, 'POST', `/invoices/${inv}/review`, mgmt, { decision: 'Accepted', kg: 3840, value: 121250, note: 'Moisture above 10% on arrival' }));
-    assert.equal(r.status, 'Accepted'); assert.equal(r.acceptedValue, 121250);
-    assert.equal((await books()).account.net, before + 121250, 'the accepted value, not the invoice total, counts');
-    assert.equal(err(await call(ctx, 'POST', `/invoices/${inv}/review`, mgmt, { decision: 'Rejected', note: 'x' }), 409), 'This invoice has already been decided.');
-  });
-  test('an accepted invoice is locked for the supplier; Dodla may edit with a reason', async () => {
-    const body = { invNo: 'GTC/26-27/101', lines: [{ materialId: 'fresh', qty: 3.96, unit: 'MT', value: 125000 }] };
-    assert.match(err(await call(ctx, 'PATCH', `/invoices/${inv}`, A.token, body), 409), /already accepted/);
-    assert.match(err(await call(ctx, 'PATCH', `/invoices/${inv}`, mgmt, body), 400), /Write the reason/);
-    const r = ok(await call(ctx, 'PATCH', `/invoices/${inv}`, mgmt, { ...body, why: 'Typo in quantity', lines: [{ materialId: 'fresh', qty: 4, unit: 'MT', value: 126000 }] }));
-    assert.equal(r.total, 126000); assert.equal(r.acceptedValue, 121250, 'a partial acceptance is kept');
-    assert.equal(r.history.at(-1).note, 'Edited by Dodla: Typo in quantity · ₹1,25,000 → ₹1,26,000');
-  });
-});
-
-describe('settlement and repayments to Dodla', () => {
-  test('a settlement cannot exceed what Dodla owes', async () => {
-    const net = (await books()).account.net;
-    if (net > 0) {
-      assert.match(err(await fund(net + 1000, 'settlement'), 409), /Dodla owes/);
-      ok(await fund(net, 'settlement'), 201);
-    }
-    assert.ok(Math.abs((await books()).account.net) < 1 || (await books()).account.net < 0);
-  });
-  test('the supplier repays what it owes; Dodla approves', async () => {
-    ok(await fund(50000), 201);                                  // now owes Dodla
-    const owed = -(await books()).account.net;
-    assert.ok(owed >= 50000);
-    assert.match(err(await call(ctx, 'POST', '/dodla-repayments', A.token, { amount: owed + 1000, mode: 'UPI' }), 409), /You owe Dodla only/);
-    const r = ok(await call(ctx, 'POST', '/dodla-repayments', A.token, { amount: 20000, mode: 'UPI', utr: 'abc123' }), 201);
-    assert.equal((await books()).account.net, -owed, 'counts only once approved');
-    assert.equal((await call(ctx, 'POST', `/dodla-repayments/${r.id}/review`, mgmt, { decision: 'Approved' })).statusCode, 403, 'pay role decides repayments');
-    assert.match(err(await call(ctx, 'POST', `/dodla-repayments/${r.id}/review`, accts, { decision: 'Rejected' }), 400), /Add a note/);
-    ok(await call(ctx, 'POST', `/dodla-repayments/${r.id}/review`, accts, { decision: 'Approved' }));
-    assert.equal((await books()).account.net, -owed + 20000);
-    assert.equal(err(await call(ctx, 'POST', `/dodla-repayments/${r.id}/review`, accts, { decision: 'Approved' }), 409), 'This repayment has already been decided.');
-    assert.equal(err(await call(ctx, 'POST', '/dodla-repayments', B.token, { amount: 10 }), 409), 'Nothing is owed to Dodla right now.');
-  });
-  test('adjustments need the decide role and a reason', async () => {
-    assert.equal((await call(ctx, 'POST', '/adjustments', accts, { supplierId: A.id, dir: 'credit', amount: 100, reason: 'x' })).statusCode, 403);
-    assert.equal(err(await call(ctx, 'POST', '/adjustments', mgmt, { supplierId: A.id, dir: 'credit', amount: 100, reason: '' }), 400), 'Enter the reason and the approval reference.');
-    const before = (await books()).account.net;
-    ok(await call(ctx, 'POST', '/adjustments', mgmt, { supplierId: A.id, dir: 'credit', amount: 500, reason: 'Freight refund · ref MD/12' }), 201);
-    assert.equal((await books()).account.net, before + 500);
+  test('funds are sent as advances without naming a kind', async () => {
+    const before = (await books()).fundsInHand.available;
+    const r = ok(await call(ctx, 'POST', '/funds', accts, { supplierId: A.id, amount: 5000, utr: 'UTR5000K', date: '2026-11-02' }), 201);
+    assert.match(r.message, /funds sent to .* · available/);
+    assert.equal((await books()).fundsInHand.available, before + 5000);
   });
 });
 
@@ -238,6 +188,7 @@ describe('books, position and privacy', () => {
   test('the funds-in-hand card adds up: received − to farmers − own expenses', async () => {
     const f = (await books()).fundsInHand;
     assert.equal(f.available, f.received - f.givenToFarmers - f.ownExpenses);
+    assert.equal(f.givenToFarmers, f.advancesGiven - f.repaidByFarmers);
   });
 });
 
@@ -266,12 +217,10 @@ describe('lists for the phone screens', () => {
     assert.ok(mine.every((x: { date: string }, i: number) => i === 0 || mine[i - 1].date >= x.date), 'newest first');
     assert.deepEqual(ok(await call(ctx, 'GET', `/purchases?supplierId=${A.id}`, accts)).map((x: { id: number }) => x.id), mine.map((x: { id: number }) => x.id));
     assert.ok(ok(await call(ctx, 'GET', '/purchases', B.token)).every((x: { id: number }) => !mine.some((m: { id: number }) => m.id === x.id)), 'never another supplier’s');
-    assert.equal((await call(ctx, 'GET', '/purchases', accts)).statusCode, 400, 'staff must say which supplier');
+    const all = ok(await call(ctx, 'GET', '/purchases', accts));
+    assert.ok(mine.every((m: { id: number }) => all.some((x: { id: number; supplierId: number }) => x.id === m.id && x.supplierId === A.id)), 'staff without supplierId see every supplier');
   });
-  test('invoices carry their material lines; counts include farmers', async () => {
-    const inv = ok(await call(ctx, 'GET', `/invoices?supplierId=${A.id}`, accts));
-    assert.ok(inv.length > 0);
-    for (const i of inv) { assert.ok(i.lines.length >= 1); assert.equal(Math.round(i.lines.reduce((a: number, l: { kg: number }) => a + l.kg, 0)), Math.round(i.kg)); }
+  test('counts include farmers', async () => {
     const c = ok(await call(ctx, 'GET', '/overview/counts', mgmt));
     const all = await Promise.all([A, B].map(s => call(ctx, 'GET', `/farmers?supplierId=${s.id}`, mgmt).then(r => r.json().filter((f: { active: boolean }) => f.active).length)));
     assert.ok(c.farmers >= all.reduce((a, n) => a + n, 0));
@@ -279,7 +228,7 @@ describe('lists for the phone screens', () => {
 });
 
 describe('scanned entries and inactive farmers', () => {
-  test('a purchase or invoice filled from a scan is marked scanned; typed ones are not', async () => {
+  test('a purchase filled from a scan is marked scanned; typed ones are not', async () => {
     const fid = (await addFarmer('Scan Farmer', '9876500170')).id;
     const typed = ok(await buy(fid, 1000, '2026-11-25'), 201);
     const scanned = ok(await call(ctx, 'POST', `/farmers/${fid}/purchases`, A.token, { date: '2026-11-26', scanned: true, lines: [{ materialId: 'fresh', qty: 1, unit: 'MT', rate: 1000, value: 1000 }] }), 201);
@@ -287,9 +236,6 @@ describe('scanned entries and inactive farmers', () => {
     const by = (id: number) => page.purchases.find((p: { id: number }) => p.id === id);
     assert.equal(by(typed.id).scanned, false); assert.equal(by(scanned.id).scanned, true);
     assert.equal(ok(await call(ctx, 'GET', '/purchases', A.token)).find((p: { id: number }) => p.id === scanned.id).scanned, true);
-    const inv = ok(await call(ctx, 'POST', '/invoices', A.token, { invNo: 'SCAN/1', scanned: true, lines: [{ materialId: 'fresh', qty: 1, unit: 'kg', value: 10 }] }), 201);
-    assert.equal(ok(await call(ctx, 'GET', `/invoices/${inv.id}`, A.token)).scanned, true);
-    assert.equal(ok(await call(ctx, 'GET', `/invoices?supplierId=${A.id}`, accts)).find((i: { id: number }) => i.id === inv.id).scanned, true);
   });
   test('Mark inactive / Reactivate: own farmers only; records stay', async () => {
     const fid = (await addFarmer('Pause Farmer', '9876500171')).id;

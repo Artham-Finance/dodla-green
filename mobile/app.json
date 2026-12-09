@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Dodla Green",
+    "name": "DNP RM",
     "slug": "dodla-green",
     "version": "1.0.1",
     "orientation": "portrait",
@@ -39,8 +39,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Dodla Green to use your photos to attach KYC documents and bills.",
-          "cameraPermission": "Allow Dodla Green to use the camera to photograph KYC documents and bills.",
+          "photosPermission": "Allow DNP RM to use your photos to attach KYC documents and bills.",
+          "cameraPermission": "Allow DNP RM to use the camera to photograph KYC documents and bills.",
           "microphonePermission": false
         }
       ],

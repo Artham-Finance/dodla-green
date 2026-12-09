@@ -9,17 +9,11 @@ const supSelect = (sel, name = 'sid', list = liveSup()) => `<select class="inp" 
 
 // everything waiting on Dodla staff, shown from the bell in the header
 function attnItems() {
-  const R = liveSup().map(supRow), cnt = st => DB.suppliers.filter(x => x.status === st).length, owes = R.filter(x => x.st.net >= 1);
-  const cur = monthOf(TODAY), dd = parse(TODAY).getDate() / new Date(parse(TODAY).getFullYear(), parse(TODAY).getMonth() + 1, 0).getDate();
-  const behind = DB.suppliers.filter(x => x.status === 'Active').map(x => ({ x, m: supplyMonth(cur, x.id) })).filter(o => o.m.expected && o.m.supplied < o.m.expected * dd * .6);
-  const invS = DB.invoices.filter(i => i.status === 'Submitted'), sexS = DB.sexp.filter(e => e.status === 'Submitted'), fexR = DB.fexp.filter(e => e.status === 'Reported');
+  // invoices, repayments to Dodla and settlements were removed (9 Dec 2026, client): only registrations and overdrawn funds wait on staff
+  const cnt = st => DB.suppliers.filter(x => x.status === st).length, over = liveSup().filter(x => util(x.id).avail <= -1);
   const attn = [
     [cnt('Pending'), 'var(--amber)', 'Master supplier registrations', 'waiting for approval', 'Check GSTIN, PAN, bank and KYC documents', 'suppliers', 'data-ms="Pending"'],
-    [DB.srep.filter(r => r.status === 'Submitted').length, 'var(--accent)', 'Repayments from master suppliers', 'waiting for approval', inr(sum(DB.srep.filter(r => r.status === 'Submitted'), 'amount')) + ' to confirm against bank credit', 'funds', ''],
-    [invS.length, 'var(--accent)', 'Sales invoices', 'waiting for acceptance', inr(sum(invS, 'total')) + ' invoiced, not yet in the settlement', 'invoices', ''],
-    [0, '', '', '', '', '', ''],
-    [behind.length, 'var(--bad)', 'Supply plans', 'behind this month', behind.map(o => o.x.trade).join(', '), 'procurement', ''],
-    [owes.length, 'var(--warn)', 'Settlements', owes.length === 1 ? 'supplier is owed money by Dodla' : 'suppliers are owed money by Dodla', inr(sum(owes, x => x.st.net)) + ' for accepted supply above funds sent', 'funds', 'data-fp="owes"']
+    [over.length, 'var(--bad)', 'Funds overdrawn', over.length === 1 ? 'supplier has used more than Dodla sent' : 'suppliers have used more than Dodla sent', over.map(x => x.trade).join(', '), 'funds', '']
   ].filter(a => a[0]);
   return attn;
 }
@@ -33,28 +27,28 @@ function settingsDw() {
   <button class="fcard" data-act="tab" data-v="masters"><div class="top2"><div><b style="font-size:16px">${ico('ledger', 18)} Masters</b><div class="small muted">Raw materials, expense categories, Dodla bank accounts</div></div><span class="chev">›</span></div></button>`);
 }
 const REPORT_VIEWS = ['reports', 'suppliers', 'farmers', 'review', 'invoices', 'procurement', 'purchases', 'ledgers'];
+// invoices were removed (9 Dec 2026, client): old links to the invoice report land on Bought from farmers
+const NO_INV = { invoices: 'purchases' };
 const crumb = () => `<button class="back" data-act="tab" data-v="reports">${ico('back', 18, 2.4)}Reports</button>`;
 const cb = (v, attrs) => `<button class="cellbtn" ${attrs}>${v}</button>`;
 function mOverview() {
   const R = liveSup().map(supRow), cnt = st => DB.suppliers.filter(x => x.status === st).length;
-  const disb = sum(R, x => x.u.recv), toF = sum(R, x => x.u.toFarmers), own = sum(R, x => x.u.ownExp), avail = sum(R, x => x.u.avail), paid = sum(R, x => x.st.paid);
-  const acc = sum(R, x => x.st.accepted), accKg = sum(R, x => x.st.accKg), pend = sum(R, x => x.st.pendVal);
-  const owes = R.filter(x => x.st.net >= 1), withS = R.filter(x => x.st.net <= -1), fr = farmRoll(null);
-  const cur = monthOf(TODAY), mc = supplyMonth(cur);
+  const disb = sum(R, x => x.u.recv), toF = sum(R, x => x.u.toFarmers), avail = sum(R, x => x.u.avail);
+  const adv = sum(R, x => x.u.advGiven), rep = sum(R, x => x.u.repaid), fr = farmRoll(null);
   return `
   <div class="pagehead"><div><h2>Good ${new Date().getHours() < 12 ? 'morning' : 'afternoon'}, ${esc(me().name.split(' ')[0])}</h2><p>${cb(plural(cnt('Active'), 'active master supplier', 'active master suppliers'), 'data-act="tab" data-v="suppliers" data-ms="Active"')} · ${cb(plural(fr.active, 'farmer', 'farmers') + ' under them', 'data-act="tab" data-v="farmers"')} · ${fd(TODAY)}</p></div>
     ${can('pay') ? '<div class="btnrow"><button class="btn pri" data-act="mform" data-form="fund" data-kind="advance">Send funds to a supplier</button></div>' : ''}</div>
   <div class="kpis">
     <button class="kpi" data-act="tab" data-v="suppliers"><div class="k">Master suppliers</div><div class="v n">${DB.suppliers.length}</div><div class="s">${cnt('Active')} active · ${cnt('Pending')} waiting · ${cnt('Suspended') + cnt('Rejected')} inactive</div></button>
-    <button class="kpi" data-act="tab" data-v="funds"><div class="k">Funds disbursed</div><div class="v n">${inrL(disb)}</div><div class="s">${paid ? '+ ' + inrL(paid) + ' settlement payments' : 'lump-sum advances'}</div></button>
-    <button class="kpi" data-act="tab" data-v="funds"><div class="k">Given to farmers</div><div class="v n">${inrL(toF)}</div></button>
+    <button class="kpi" data-act="tab" data-v="funds"><div class="k">Funds disbursed</div><div class="v n">${inrL(disb)}</div><div class="s">to master suppliers</div></button>
+    <button class="kpi" data-act="tab" data-v="farmers"><div class="k">Given to farmers</div><div class="v n">${inrL(adv)}</div><div class="s">advances by master suppliers</div></button>
+    <button class="kpi" data-act="tab" data-v="farmers"><div class="k">Repaid by farmers</div><div class="v n">${inrL(rep)}</div><div class="s">returned in cash</div></button>
+    <button class="kpi" data-act="tab" data-v="purchases"><div class="k">Bought from farmers</div><div class="v n">${inrL(fr.supVal)}</div><div class="s">${qty(fr.supKg)}</div></button>
     <button class="kpi" data-act="tab" data-v="funds"><div class="k">Available with suppliers</div><div class="v n">${inrL(avail)}</div><div class="s">after farmer advances and own expenses</div></button>
-    <button class="kpi" data-act="tab" data-v="invoices" data-inv="Accepted"><div class="k">Supply accepted by Dodla</div><div class="v n">${inrL(acc)}</div><div class="s">${qty(accKg)}${pend ? ' · ' + inrL(pend) + ' awaiting acceptance' : ''}</div></button>
-    <button class="kpi" data-act="tab" data-v="funds" data-fp="${withS.length ? 'with' : 'all'}"><div class="k">Settlement position</div><div class="v n">${inrL(sum(withS, x => -x.st.net))}</div><div class="s">advance still with ${plural(withS.length, 'supplier', 'suppliers')}${owes.length ? ` · Dodla owes ${inrL(sum(owes, x => x.st.net))} to ${owes.length}` : ''}</div></button>
   </div>
   ${fundCard()}
   ${momCard()}
-  <section class="card chart"><div class="card-h chart-h"><div><h3>Supplied to Dodla · last 12 months</h3><span class="sub">Actuals in MT. Hover for details, click a month for its invoices</span></div>${chartStats()}</div>${supplyChart()}</section>
+  <section class="card chart"><div class="card-h chart-h"><div><h3>Bought from farmers · last 12 months</h3><span class="sub">Quantity in MT. Hover for details, click a month for its purchases</span></div>${chartStats()}</div>${supplyChart()}</section>
   `;
 }
 /* ---------- funds month on month (same rule as the fund-use ledger: available = funds − farmer advances − own expenses) ---------- */
@@ -105,7 +99,8 @@ function dwFundMonth(m, sid, k = 'disb') {
 }
 // month-on-month table by master supplier: procurement (bought from farmers) or supply (sent to Dodla)
 function momCard() {
-  const cur = monthOf(TODAY), ms = [-5, -4, -3, -2, -1, 0].map(o => addMonths(cur, o)), isP = false, isV = S.seg.momU === 'val', k = isP ? 'proc' : 'sup';
+  // procurement only: supply to Dodla (invoices) was removed on 9 Dec 2026 (client)
+  const cur = monthOf(TODAY), ms = [-5, -4, -3, -2, -1, 0].map(o => addMonths(cur, o)), isP = true, isV = S.seg.momU === 'val', k = isP ? 'proc' : 'sup';
   const val = d => isP ? (isV ? d.procVal : d.procKg) : (isV ? d.invVal : d.supplied);
   const fmt = v => isV ? inrL(v) : qty(v);
   const cell = (d, sid) => { const v = val(d), p = !isP && d.expected ? `<div class="sub">${pct(d.supplied, d.expected)}% of plan</div>` : ''; return `<td class="r">${v ? cb(fmt(v), `data-act="mmonth" data-m="${d.m}" data-id="${sid || ''}" data-k="${k}"`) : '<span class="sub">—</span>'}${p}</td>`; };
@@ -119,7 +114,7 @@ function momCard() {
 }
 // drill-down for one month, for all suppliers or one supplier
 function dwMonth(m, sid, kind = 'sup') {
-  kind = 'sup'; // Dodla staff no longer see bought-from-farmers figures (client, 1 Dec)
+  kind = 'proc'; // bought from farmers only: supply to Dodla (invoices) was removed (9 Dec 2026, client)
   DWS = ['month', m, kind, sid];
   const s = sid ? sup(sid) : null, d = supplyMonth(m, sid), cur = monthOf(TODAY), byDate = (a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts;
   const seg = '', segOld = `<div class="portal segbar" role="group">${[['proc', 'Bought from farmers'], ['sup', 'Supplied to Dodla']].map(([k, l]) => `<button data-act="mmonth" data-m="${m}" data-id="${sid || ''}" data-k="${k}" aria-pressed="${kind === k}">${l}</button>`).join('')}</div>`;
@@ -129,7 +124,7 @@ function dwMonth(m, sid, kind = 'sup') {
     const list = DB.fsup.filter(x => monthOf(x.date) === m && (!sid || x.supId === sid)).sort(byDate);
     body = kv([['Bought from farmers', qty(d.procKg)], ['Purchase value', inr(d.procVal)]]);
     if (!sid) body += `<section class="card"><div class="card-h"><h3>By master supplier</h3></div><div class="tablewrap"><table><thead><tr><th>Master supplier</th><th class="r">Quantity</th><th class="r">Value</th></tr></thead><tbody>${liveSup().map(x => { const dd = supplyMonth(m, x.id); return `<tr class="click" data-act="mmonth" data-m="${m}" data-id="${x.id}" data-k="proc" tabindex="0"><td class="nm">${esc(x.name)}</td><td class="r">${qty(dd.procKg)}</td><td class="r">${inr(dd.procVal)}</td></tr>`; }).join('')}</tbody></table></div></section>`;
-    // the purchase-by-purchase list was removed at the client's request (1 Dec); totals and the by-supplier table stay
+    body += `<section class="card"><div class="card-h"><h3>Purchases</h3></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Farmer</th>${sid ? '' : '<th>Master supplier</th>'}<th class="r">Quantity</th><th class="r">Value</th></tr></thead><tbody>${list.map(x => `<tr class="click" data-act="mfsup" data-id="${x.id}" tabindex="0"><td>${fd(x.date)}</td><td class="nm">${esc(farmer(x.farmerId).name)}</td>${sid ? '' : `<td>${esc(sup(x.supId).trade)}</td>`}<td class="r">${qty(x.kg)}<div class="sub">${esc(matsEn(x))}</div></td><td class="r">${inr(x.value)}</td></tr>`).join('') || `<tr><td colspan="${sid ? 4 : 5}" class="empty">No purchases this month.</td></tr>`}</tbody></table></div></section>`;
   } else {
     const list = DB.invoices.filter(i => monthOf(i.date) === m && (!sid || i.supId === sid)).sort(byDate), acc = list.filter(i => i.status === 'Accepted');
     body = kv([['Supplied to Dodla', qty(d.supplied)]]);
@@ -143,19 +138,19 @@ function dwMonth(m, sid, kind = 'sup') {
 /* ---------- reports: one page that lists every detailed report ---------- */
 function mReports() {
   const cur = monthOf(TODAY), mc = supplyMonth(cur), cnt = st => DB.suppliers.filter(x => x.status === st).length;
-  const pendE = DB.sexp.filter(e => e.status === 'Submitted').length, pendI = DB.invoices.filter(i => i.status === 'Submitted').length;
+  const curP = DB.fsup.filter(x => monthOf(x.date) === cur);
   const card = (v, title, desc, stat, warn) => `<button class="rcard" data-act="tab" data-v="${v}"><span class="mid"><b>${title}</b><span class="small muted">${desc}</span></span><span class="rstat n${warn ? ' warn' : ''}">${stat}</span><span class="chev" aria-hidden="true">›</span></button>`;
   const group = (h, cards) => `<section class="rgroup"><h3>${h}</h3><div class="rgrid">${cards.join('')}</div></section>`;
   return `<div class="pagehead"><div><h2>Reports</h2><p>Every detailed report in one place. Items waiting for a decision are also under the bell at the top.</p></div></div>
   ${group('Master suppliers and farmers', [
     card('suppliers', 'Master suppliers', 'Registrations, approval, status, KYC, sign-in', plural(cnt('Active'), 'active', 'active') + (cnt('Pending') ? ' · ' + cnt('Pending') + ' waiting' : ''), cnt('Pending')),
-    card('farmers', 'Farmers', 'Every farmer’s advance, supplies, recovery and expenses', plural(DB.farmers.length, 'farmer', 'farmers'))])}
-  ${group('Procurement and supply', [
-    card('procurement', 'Procurement month by month', 'Supplied to Dodla, month by month', qty(mc.supplied) + ' this month'),
-    card('invoices', 'Supplies and invoices', 'Sales invoices to Dodla and what was accepted', pendI ? pendI + ' waiting' : 'Nothing waiting', pendI)])}
+    card('farmers', 'Farmers', 'Every farmer’s advances, repayments and supplies', plural(DB.farmers.length, 'farmer', 'farmers'))])}
+  ${group('Procurement from farmers', [
+    card('procurement', 'Procurement month by month', 'Bought by master suppliers from their farmers, month by month', qty(mc.procKg) + ' this month'),
+    card('purchases', 'Bought from farmers', 'Every purchase, with farmer, material, quantity and value', plural(curP.length, 'purchase', 'purchases') + ' this month')])}
   ${group('Money', [
-    card('funds', 'Funds position and fund movements', 'Funds sent, use of funds, settlement, adjustments', plural(DB.funds.length, 'movement', 'movements')),
-    card('ledgers', 'Supplier ledgers', 'Settlement, fund use and farmer ledgers by supplier', plural(liveSup().length, 'supplier', 'suppliers'))])}`;
+    card('funds', 'Funds position and fund movements', 'Funds sent, given to farmers, repaid, own expenses', plural(DB.funds.filter(f => f.kind === 'advance').length, 'movement', 'movements')),
+    card('ledgers', 'Supplier ledgers', 'Fund use and farmer ledgers by supplier', plural(liveSup().length, 'supplier', 'suppliers'))])}`;
 }
 function mPurchases() {
   const cur = monthOf(TODAY), months = [...new Set(DB.fsup.map(x => monthOf(x.date)))].sort().reverse();
@@ -172,17 +167,17 @@ function mPurchases() {
   </tbody></table></div></section>`;
 }
 function mLedgers() {
-  return `${crumb()}<div class="pagehead"><div><h2>Supplier ledgers</h2><p>Three separate ledgers for each master supplier. Click a figure to open that ledger.</p></div></div>
-  <section class="card"><div class="tablewrap"><table><thead><tr><th>Master supplier</th><th>1 · Settlement with Dodla</th><th class="r">3 · Funds available</th><th class="r">2 · Outstanding farmer advances</th><th class="r">Payable to farmers</th></tr></thead><tbody>
-  ${liveSup().map(supRow).map(x => `<tr class="click" data-act="msup" data-id="${x.s.id}" tabindex="0"><td class="nm">${esc(x.s.name)}<div class="sub">${esc(x.s.code)}</div></td><td>${cb(posCell(x.st), `data-act="msup" data-id="${x.s.id}" data-t="l1"`)}</td><td class="r">${cb(inr(x.u.avail), `data-act="msup" data-id="${x.s.id}" data-t="l3"`)}</td><td class="r">${cb(inr(x.fr.outstanding), `data-act="msup" data-id="${x.s.id}" data-t="farmers"`)}</td><td class="r">${cb(inr(x.fr.payable), `data-act="msup" data-id="${x.s.id}" data-t="farmers"`)}</td></tr>`).join('')}
+  return `${crumb()}<div class="pagehead"><div><h2>Supplier ledgers</h2><p>Two ledgers for each master supplier: use of Dodla funds, and its farmers. Click a figure to open that ledger.</p></div></div>
+  <section class="card"><div class="tablewrap"><table><thead><tr><th>Master supplier</th><th class="r">Funds available</th><th class="r">Outstanding farmer advances</th><th class="r">Payable to farmers</th></tr></thead><tbody>
+  ${liveSup().map(supRow).map(x => `<tr class="click" data-act="msup" data-id="${x.s.id}" tabindex="0"><td class="nm">${esc(x.s.name)}<div class="sub">${esc(x.s.code)}</div></td><td class="r">${cb(inr(x.u.avail), `data-act="msup" data-id="${x.s.id}" data-t="l3"`)}</td><td class="r">${cb(inr(x.fr.outstanding), `data-act="msup" data-id="${x.s.id}" data-t="farmers"`)}</td><td class="r">${cb(inr(x.fr.payable), `data-act="msup" data-id="${x.s.id}" data-t="farmers"`)}</td></tr>`).join('')}
   </tbody></table></div></section>`;
 }
 let chartSeen = false; // bars grow in only the first time the chart is drawn
 const chartMonths = () => { const cur = monthOf(TODAY); return Array.from({ length: 12 }, (_, i) => supplyMonth(addMonths(cur, i - 11))); };
-// actual turmeric supplied to Dodla, last 12 months; this month is labelled, the rest show on hover
+// actual raw material supplied to Dodla, last 12 months; this month is labelled, the rest show on hover
 function supplyChart() {
   const cur = monthOf(TODAY), data = chartMonths();
-  const maxT = Math.max(1, ...data.map(d => d.supplied / 1000));
+  const maxT = Math.max(1, ...data.map(d => d.procKg / 1000));
   const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(s => s >= maxT / 4) || 1000, top = Math.ceil(maxT * 1.12 / step) * step;
   const narrow = innerWidth < 640, W = narrow ? 360 : 720, H = narrow ? 220 : 250, Lp = narrow ? 28 : 36, R = 4, T0 = 22, B = 30, ph = H - T0 - B, band = (W - Lp - R) / data.length;
   const bw = Math.max(10, Math.min(30, band * .5)), y = v => T0 + ph - v / top * ph, base = T0 + ph, r1 = v => (Math.round(v * 10) / 10).toLocaleString('en-IN');
@@ -191,9 +186,9 @@ function supplyChart() {
   for (let v = step; v <= top; v += step) g += `<line x1="${Lp}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1" stroke-opacity=".7"/><text class="ax" x="${Lp - 8}" y="${y(v) + 4}" text-anchor="end">${v.toLocaleString('en-IN')}</text>`;
   g += `<text class="ax" x="${Lp - 8}" y="${base + 4}" text-anchor="end">0</text>`;
   data.forEach((d, i) => {
-    const cx = Lp + band * i + band / 2, sp = d.supplied / 1000, isCur = d.m === cur;
-    const tip = `<b>${mmy(d.m, 'en', true)}</b><div class="r"><span><i style="background:var(--c-deliv)"></i>Supplied to Dodla</span><b>${qty(d.supplied)}</b></div><div class="r"><span>Invoice value</span><b>${inrL(d.invVal)}</b></div><div class="r muted"><span>Bought from farmers</span><span>${qty(d.procKg)}</span></div>${d.supplied ? '<div class="r muted"><span>Click for the invoices</span><span></span></div>' : ''}`;
-    g += `<rect class="hit" data-act="mmonth" data-m="${d.m}" data-k="sup" x="${Lp + band * i}" y="${T0 - 18}" width="${band}" height="${ph + 18 + B}" data-tip="${esc(tip)}" tabindex="0" aria-label="${mmy(d.m, 'en', true)}: ${qty(d.supplied)} supplied"/>`;
+    const cx = Lp + band * i + band / 2, sp = d.procKg / 1000, isCur = d.m === cur;
+    const tip = `<b>${mmy(d.m, 'en', true)}</b><div class="r"><span><i style="background:var(--c-deliv)"></i>Bought from farmers</span><b>${qty(d.procKg)}</b></div><div class="r"><span>Purchase value</span><b>${inrL(d.procVal)}</b></div>${d.procKg ? '<div class="r muted"><span>Click for the purchases</span><span></span></div>' : ''}`;
+    g += `<rect class="hit" data-act="mmonth" data-m="${d.m}" data-k="proc" x="${Lp + band * i}" y="${T0 - 18}" width="${band}" height="${ph + 18 + B}" data-tip="${esc(tip)}" tabindex="0" aria-label="${mmy(d.m, 'en', true)}: ${qty(d.procKg)} bought from farmers"/>`;
     g += `<rect class="band${isCur ? ' cur' : ''}" x="${Lp + band * i + 2}" y="${T0 - 18}" width="${band - 4}" height="${ph + 18 + B - 2}" rx="8" pointer-events="none"/>`;
     g += `<g pointer-events="none">${bar(cx - bw / 2, sp)}`;
     if (isCur && sp) g += `<text class="cap" x="${cx}" y="${y(sp) - 8}" text-anchor="middle">${r1(sp)} MT</text>`;
@@ -201,16 +196,16 @@ function supplyChart() {
   });
   g += `<line x1="${Lp}" x2="${W - R}" y1="${base}" y2="${base}" stroke="var(--muted)" stroke-opacity=".6" stroke-width="1"/>`;
   const anim = chartSeen ? '' : ' anim'; chartSeen = true;
-  return `<div class="chartwrap${anim}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Turmeric supplied to Dodla by month, last 12 months, in metric tonnes">${g}</svg></div>`;
+  return `<div class="chartwrap${anim}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Raw Material bought from farmers by month, last 12 months, in metric tonnes">${g}</svg></div>`;
 }
 // one quiet line of headline figures above the chart
 function chartStats() {
-  const cur = monthOf(TODAY), data = chartMonths(), mc = data[data.length - 1], tot = sum(data, 'supplied'), active = data.filter(d => d.supplied).length;
+  const cur = monthOf(TODAY), data = chartMonths(), mc = data[data.length - 1], tot = sum(data, 'procKg'), active = data.filter(d => d.procKg).length;
   const st = (lbl, v, s, attrs = '') => `<${attrs ? 'button' : 'div'} class="cstat" ${attrs}><span>${lbl}</span><b class="n">${v}</b><em>${s}</em></${attrs ? 'button' : 'div'}>`;
   return `<div class="cstats">
-    ${st('This month', qty(mc.supplied), inrL(mc.invVal) + ' invoiced', `data-act="mmonth" data-m="${cur}" data-k="sup"`)}
-    ${st('Last 12 months', qty(tot), inrL(sum(data, 'invVal')) + ' invoiced')}
-    ${st('Monthly average', qty(active ? tot / active : 0), `over ${plural(active, 'month', 'months')} with supply`)}
+    ${st('This month', qty(mc.procKg), inrL(mc.procVal), `data-act="mmonth" data-m="${cur}" data-k="proc"`)}
+    ${st('Last 12 months', qty(tot), inrL(sum(data, 'procVal')))}
+    ${st('Monthly average', qty(active ? tot / active : 0), `over ${plural(active, 'month', 'months')} with purchases`)}
   </div>`;
 }
 
@@ -220,8 +215,8 @@ function mSuppliers() {
   const list = DB.suppliers.filter(x => (S.msF === 'All' || x.status === S.msF) && (!q || (x.name + x.trade + x.code + x.district + x.mobile + x.gstin + x.contact).toLowerCase().includes(q))).sort((a, b) => (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1));
   return `${crumb()}<div class="pagehead"><div><h2>Master suppliers</h2><p>Dodla deals only with approved master suppliers. Each one registers and manages its own farmers. Approve, suspend or reactivate here; past records are never changed.</p></div>${can('decide') ? '<button class="btn pri" data-act="mform" data-form="supNew">Register a master supplier</button>' : ''}</div>
   <div class="btnrow" style="justify-content:space-between;align-items:center">${filt('msF', [['All', 'All', DB.suppliers.length], ['Pending', 'Waiting for approval', cnt('Pending')], ['Active', 'Active', cnt('Active')], ['Suspended', 'Suspended', cnt('Suspended')], ['Rejected', 'Rejected', cnt('Rejected')]])}<input class="search" id="fq" type="search" placeholder="Search name, code, GSTIN, mobile" value="${esc(S.fq)}" aria-label="Search master suppliers"></div>
-  <section class="card"><div class="tablewrap"><table><thead><tr><th>Master supplier</th><th>Contact</th><th class="r">Farmers</th><th class="r">Funds sent</th><th class="r">Available</th><th>Settlement</th><th>Status</th></tr></thead><tbody>
-  ${list.map(x => { const u = util(x.id), st = settle(x.id), fr = farmRoll(x.id); return `<tr class="click" data-act="msup" data-id="${x.id}" tabindex="0"><td class="nm">${esc(x.name)}<div class="sub">${esc(x.code)} · ${esc(x.district)}, ${esc(x.state)}</div></td><td>${esc(x.contact)}<div class="sub">${esc(x.mobile)}</div></td><td class="r">${fr.active}</td><td class="r">${inr(u.recv)}</td><td class="r">${inr(u.avail)}</td><td>${x.status === 'Pending' ? '<span class="sub">—</span>' : posCell(st)}</td><td>${supChip(x)}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">No master supplier matches.</td></tr>'}
+  <section class="card"><div class="tablewrap"><table><thead><tr><th>Master supplier</th><th>Contact</th><th class="r">Farmers</th><th class="r">Funds sent</th><th class="r">Given to farmers</th><th class="r">Available</th><th>Status</th></tr></thead><tbody>
+  ${list.map(x => { const u = util(x.id), fr = farmRoll(x.id); return `<tr class="click" data-act="msup" data-id="${x.id}" tabindex="0"><td class="nm">${esc(x.name)}<div class="sub">${esc(x.code)} · ${esc(x.district)}, ${esc(x.state)}</div></td><td>${esc(x.contact)}<div class="sub">${esc(x.mobile)}</div></td><td class="r">${fr.active}</td><td class="r">${inr(u.recv)}</td><td class="r">${inr(u.toFarmers)}</td><td class="r">${inr(u.avail)}</td><td>${supChip(x)}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">No master supplier matches.</td></tr>'}
   </tbody></table></div></section>`;
 }
 // contact, bank, sign-in reset and status change for one master supplier (sheet Summary and phone KYC page)
@@ -234,20 +229,16 @@ function supKycParts(id) {
 `;
 }
 function dwSup(id, tab = 'summary') {
-  const s = sup(id), u = util(id), st = settle(id), fr = farmRoll(id); DWS = ['sup', id, tab];
-  const tabs = `<div class="portal segbar" role="group">${[['summary', 'Summary'], ['l1', 'Settlement'], ['l3', 'Fund use'], ['farmers', 'Farmers'], ['docs', 'KYC & history']].map(([k, l]) => `<button data-act="msup" data-id="${id}" data-t="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>`;
+  if (tab === 'l1') tab = 'l3'; // the settlement ledger was removed (9 Dec 2026, client)
+  const s = sup(id), u = util(id), fr = farmRoll(id); DWS = ['sup', id, tab];
+  const tabs = `<div class="portal segbar" role="group">${[['summary', 'Summary'], ['l3', 'Fund use'], ['farmers', 'Farmers'], ['docs', 'KYC & history']].map(([k, l]) => `<button data-act="msup" data-id="${id}" data-t="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'summary') {
     body = `${supKycParts(id)}
     ${s.status !== 'Pending' && s.status !== 'Rejected' ? `
-    <section class="card"><div class="card-h"><h3>Ledger 1 · Settlement</h3></div>${l1StmtD(id)}
-      <div class="btnrow" style="margin-top:10px">${can('pay') && s.status === 'Active' ? `<button class="btn pri" data-act="mform" data-form="fund" data-kind="advance" data-sid="${id}">Send funds</button>` : ''}${can('pay') && st.net >= 1 ? `<button class="btn good" data-act="mform" data-form="fund" data-kind="settlement" data-sid="${id}">Pay ${inr(st.net)} owed</button>` : ''}${can('decide') ? `<button class="btn" data-act="mform" data-form="adj" data-sid="${id}">Add an adjustment</button>` : ''}</div></section>
-    <section class="card"><div class="card-h"><h3>Ledger 3 · Use of Dodla funds</h3></div>${l3StmtD(id)}</section>
-    <section class="card"><div class="card-h"><h3>Ledger 2 · Farmers (all ${fr.n})</h3><button class="btn" data-act="msup" data-id="${id}" data-t="farmers">Farmer-wise</button></div>${stmt([['Advances given to farmers', inr(fr.adv)], ['Recovered from supplies', inr(fr.recovered)], ['Extra paid to farmers', inr(fr.extraPaid)], ['Outstanding farmer advances', inr(fr.outstanding)], ['Payable to farmers', inr(fr.payable)]])}</section>` : ''}`;
-  } else if (tab === 'l1') {
-    const rows = l1Rows(id);
-    body = `<section class="card">${l1StmtD(id)}</section><section class="card"><div class="card-h"><h3>Entries</h3>${dlBtns('l1', id)}</div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Particulars</th><th class="r">Paid out by Dodla</th><th class="r">Owed by Dodla</th><th class="r">Position</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td>${fd(r.date)}</td><td>${esc(l1WhatD(r))}<div class="sub">${esc(r.ref)}</div></td><td class="r">${r.dr ? inr(r.dr) : ''}</td><td class="r">${r.cr ? inr(r.cr) : ''}</td><td class="r">${l1BalD(r.bal)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No entries yet.</td></tr>'}</tbody></table></div></section>`;
+    <section class="card"><div class="card-h"><h3>Use of Dodla funds</h3></div>${l3StmtD(id)}
+      ${can('pay') && s.status === 'Active' ? `<div class="btnrow" style="margin-top:10px"><button class="btn pri" data-act="mform" data-form="fund" data-kind="advance" data-sid="${id}">Send funds</button></div>` : ''}</section>
+    <section class="card"><div class="card-h"><h3>Farmers (all ${fr.n})</h3><button class="btn" data-act="msup" data-id="${id}" data-t="farmers">Farmer-wise</button></div>${stmt([['Advances given to farmers', inr(fr.adv)], ['Repaid by farmers', inr(u.repaid)], ['Bought from farmers', qty(fr.supKg) + ' · ' + inr(fr.supVal)], ['Outstanding farmer advances', inr(fr.outstanding)], ['Payable to farmers', inr(fr.payable)]])}</section>` : ''}`;
   } else if (tab === 'l3') {
     const rows = l3Rows(id);
     body = `<section class="card">${l3StmtD(id)}</section><section class="card"><div class="card-h"><h3>Entries</h3>${dlBtns('l3', id)}</div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Particulars</th><th class="r">Added to balance</th><th class="r">Used</th><th class="r">Balance with supplier</th></tr></thead><tbody>
@@ -366,47 +357,43 @@ function dwFsup(id) {
 }
 
 /* ---------- funds & settlement ---------- */
+// funds only (9 Dec 2026, client): settlement payments, adjustments and repayments to Dodla were removed
 function mFunds() {
-  const all = liveSup().map(supRow), owes = all.filter(x => x.st.net >= 1), withS = all.filter(x => x.st.net <= -1);
-  const R = S.fpF === 'owes' ? owes : S.fpF === 'with' ? withS : all;
-  const mv = DB.funds.filter(f => !S.fundSup || f.supId === S.fundSup).sort((a, b) => b.date < a.date ? -1 : b.date > a.date ? 1 : b.ts - a.ts);
+  const all = liveSup().map(supRow), R = all;
+  const mv = DB.funds.filter(f => f.kind === 'advance' && (!S.fundSup || f.supId === S.fundSup)).sort((a, b) => b.date < a.date ? -1 : b.date > a.date ? 1 : b.ts - a.ts);
   const go = (v, id, t2) => cb(v, `data-act="msup" data-id="${id}" data-t="${t2}"`);
-  return `<div class="pagehead"><div><h2>Funds position</h2><p>Money Dodla has sent to each master supplier, how they have used it, and where the settlement stands against the supply Dodla has accepted.</p></div>
-    <div class="btnrow">${can('pay') ? '<button class="btn pri" data-act="mform" data-form="fund" data-kind="advance">Send funds</button><button class="btn" data-act="mform" data-form="fund" data-kind="settlement">Record settlement payment</button>' : ''}${can('decide') ? '<button class="btn" data-act="mform" data-form="adj">Add an adjustment</button>' : ''}</div></div>
+  return `<div class="pagehead"><div><h2>Funds position</h2><p>Money Dodla has sent to each master supplier, what they gave their farmers, what farmers repaid, and the Dodla funds still with each supplier.</p></div>
+    <div class="btnrow">${can('pay') ? '<button class="btn pri" data-act="mform" data-form="fund" data-kind="advance">Send funds</button>' : ''}</div></div>
   <div class="kpis">
-    <button class="kpi" data-act="filt" data-k="fpF" data-v="all"><div class="k">Funds disbursed</div><div class="v n">${inrL(sum(all, x => x.st.funds))}</div><div class="s">${sum(all, x => x.st.paid) ? '+ ' + inrL(sum(all, x => x.st.paid)) + ' settlement payments' : 'lump-sum advances'}</div></button>
-    <button class="kpi" data-act="filt" data-k="fpF" data-v="all"><div class="k">Given to farmers</div><div class="v n">${inrL(sum(all, x => x.u.toFarmers))}</div></button>
-    <button class="kpi" data-act="filt" data-k="fpF" data-v="all"><div class="k">Available with suppliers</div><div class="v n">${inrL(sum(all, x => x.u.avail))}</div><div class="s">after farmer advances and own expenses</div></button>
-    <button class="kpi" data-act="filt" data-k="fpF" data-v="with"><div class="k">Advance with suppliers</div><div class="v n">${inrL(sum(withS, x => -x.st.net))}</div><div class="s">${plural(withS.length, 'supplier', 'suppliers')} · to be adjusted by supply</div></button>
-    <button class="kpi" data-act="filt" data-k="fpF" data-v="owes"><div class="k">Dodla owes suppliers</div><div class="v n">${inrL(sum(owes, x => x.st.net))}</div><div class="s">${plural(owes.length, 'supplier', 'suppliers')} · accepted supply above funds</div></button>
+    <div class="kpi"><div class="k">Funds disbursed</div><div class="v n">${inrL(sum(all, x => x.u.recv))}</div><div class="s">to master suppliers</div></div>
+    <div class="kpi"><div class="k">Given to farmers</div><div class="v n">${inrL(sum(all, x => x.u.advGiven))}</div><div class="s">advances</div></div>
+    <div class="kpi"><div class="k">Repaid by farmers</div><div class="v n">${inrL(sum(all, x => x.u.repaid))}</div><div class="s">returned in cash</div></div>
+    <div class="kpi"><div class="k">Available with suppliers</div><div class="v n">${inrL(sum(all, x => x.u.avail))}</div><div class="s">after farmer advances and own expenses</div></div>
   </div>
   <section class="card"><div class="card-h"><div><h3>Position by master supplier</h3><span class="sub">Click a supplier for its ledgers, or a figure for that ledger</span></div>${dlBtns('supsum')}</div>
-    ${filt('fpF', [['all', 'All', all.length], ['with', 'Advance with supplier', withS.length], ['owes', 'Dodla owes', owes.length]])}
-    <div class="tablewrap"><table><thead><tr><th>Master supplier</th><th class="r">Farmers</th><th class="r">Funds sent</th><th class="r">To farmers</th><th class="r">Own expenses</th><th class="r">Available</th><th class="r">Accepted supply</th><th>Settlement</th></tr></thead><tbody>
-    ${R.map(x => `<tr class="click" data-act="msup" data-id="${x.s.id}" tabindex="0"><td class="nm">${esc(x.s.name)}<div class="sub">${esc(x.s.code)} · ${esc(x.s.district)}${x.s.status !== 'Active' ? ' · ' + x.s.status : ''}</div></td><td class="r">${go(x.fr.active, x.s.id, 'farmers')}</td><td class="r">${go(inr(x.u.recv), x.s.id, 'l3')}${x.st.paid ? `<div class="sub">+ ${inr(x.st.paid)} settlement</div>` : ''}</td><td class="r">${go(inr(x.u.toFarmers), x.s.id, 'l3')}</td><td class="r">${go(inr(x.u.ownExp), x.s.id, 'l3')}</td><td class="r" ${x.u.avail < 0 ? 'style="color:var(--bad)"' : ''}>${go(inr(x.u.avail), x.s.id, 'l3')}</td><td class="r">${go(inr(x.st.accepted), x.s.id, 'l1')}<div class="sub">${qty(x.st.accKg)}${x.st.pendN ? ' · ' + inr(x.st.pendVal) + ' waiting' : ''}</div></td><td>${go(posCell(x.st), x.s.id, 'l1')}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">No master supplier in this group.</td></tr>'}
-    ${R.length > 1 ? `<tr class="tot"><td class="nm">Total</td><td class="r">${sum(R, x => x.fr.active)}</td><td class="r">${inr(sum(R, x => x.u.recv))}</td><td class="r">${inr(sum(R, x => x.u.toFarmers))}</td><td class="r">${inr(sum(R, x => x.u.ownExp))}</td><td class="r">${inr(sum(R, x => x.u.avail))}</td><td class="r">${inr(sum(R, x => x.st.accepted))}</td><td></td></tr>` : ''}
+    <div class="tablewrap"><table><thead><tr><th>Master supplier</th><th class="r">Farmers</th><th class="r">Funds sent</th><th class="r">Given to farmers</th><th class="r">Repaid by farmers</th><th class="r">Own expenses</th><th class="r">Available</th><th class="r">Bought from farmers</th></tr></thead><tbody>
+    ${R.map(x => `<tr class="click" data-act="msup" data-id="${x.s.id}" tabindex="0"><td class="nm">${esc(x.s.name)}<div class="sub">${esc(x.s.code)} · ${esc(x.s.district)}${x.s.status !== 'Active' ? ' · ' + x.s.status : ''}</div></td><td class="r">${go(x.fr.active, x.s.id, 'farmers')}</td><td class="r">${go(inr(x.u.recv), x.s.id, 'l3')}</td><td class="r">${go(inr(x.u.advGiven), x.s.id, 'l3')}</td><td class="r">${go(inr(x.u.repaid), x.s.id, 'l3')}</td><td class="r">${go(inr(x.u.ownExp), x.s.id, 'l3')}</td><td class="r" ${x.u.avail < 0 ? 'style="color:var(--bad)"' : ''}>${go(inr(x.u.avail), x.s.id, 'l3')}</td><td class="r">${go(inr(x.fr.supVal), x.s.id, 'farmers')}<div class="sub">${qty(x.fr.supKg)}</div></td></tr>`).join('') || '<tr><td colspan="8" class="empty">No master supplier yet.</td></tr>'}
+    ${R.length > 1 ? `<tr class="tot"><td class="nm">Total</td><td class="r">${sum(R, x => x.fr.active)}</td><td class="r">${inr(sum(R, x => x.u.recv))}</td><td class="r">${inr(sum(R, x => x.u.advGiven))}</td><td class="r">${inr(sum(R, x => x.u.repaid))}</td><td class="r">${inr(sum(R, x => x.u.ownExp))}</td><td class="r">${inr(sum(R, x => x.u.avail))}</td><td class="r">${inr(sum(R, x => x.fr.supVal))}</td></tr>` : ''}
   </tbody></table></div></section>
-  ${DB.srep.length ? `<section class="card"><div class="card-h"><h3>Repayments from master suppliers</h3></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Master supplier</th><th class="r">Amount</th><th>Mode · UTR</th><th>Status</th></tr></thead><tbody>${DB.srep.slice().sort((x, y) => x.date < y.date ? 1 : -1).map(r => `<tr class="click" data-act="msrep" data-id="${r.id}" tabindex="0"><td>${fd(r.date)}</td><td class="nm">${esc(sup(r.supId).name)}</td><td class="r">${inr(r.amount)}</td><td>${esc(r.mode)}${r.utr ? ' · <span class="mono">' + esc(r.utr) + '</span>' : ''}</td><td>${chip(r.status === 'Submitted' ? 'Waiting for approval' : r.status)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
   <section class="card" id="fundmv"><div class="card-h"><h3>Fund movements</h3><div class="btnrow" style="align-items:center"><select class="sel" id="fundSup" aria-label="Master supplier"><option value="">All master suppliers</option>${liveSup().map(x => `<option value="${x.id}" ${S.fundSup === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${dlBtns('funds')}</div></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Master supplier</th><th>Type</th><th class="r">Paid out</th><th>UTR</th><th>Paid from</th><th>By</th></tr></thead><tbody>
-    ${mv.map(f => `<tr class="click" data-act="msup" data-id="${f.supId}" data-t="l1" tabindex="0"><td>${fd(f.date)}</td><td class="nm">${esc(sup(f.supId).name)}</td><td>${f.kind === 'advance' ? 'Funds sent (advance)' : 'Settlement paid'}<div class="sub">${esc(f.purpose || '')}</div></td><td class="r">${inr(f.amount)}</td><td class="mono">${esc(f.utr)}</td><td>${esc(f.acct)}</td><td>${esc(f.by)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No fund movements.</td></tr>'}
-  </tbody></table></div></section>
-  ${DB.adjs.length ? `<section class="card"><div class="card-h"><h3>Adjustments</h3></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Master supplier</th><th>Type</th><th class="r">Amount</th><th>Reason</th><th>By</th></tr></thead><tbody>${DB.adjs.slice().reverse().map(a => `<tr><td>${fd(a.date)}</td><td>${esc(sup(a.supId).name)}</td><td>${a.dir === 'credit' ? 'Credit to supplier' : 'Debit to supplier'}</td><td class="r">${inr(a.amount)}</td><td>${esc(a.reason)}</td><td>${esc(a.by)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
+    ${mv.map(f => `<tr class="click" data-act="msup" data-id="${f.supId}" data-t="l3" tabindex="0"><td>${fd(f.date)}</td><td class="nm">${esc(sup(f.supId).name)}</td><td>Funds sent<div class="sub">${esc(f.purpose || '')}</div></td><td class="r">${inr(f.amount)}</td><td class="mono">${esc(f.utr)}</td><td>${esc(f.acct)}</td><td>${esc(f.by)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No fund movements.</td></tr>'}
+  </tbody></table></div></section>`;
 }
 
 /* ---------- procurement ---------- */
 function mProcurement() {
-  const cur = monthOf(TODAY), months = [-5, -4, -3, -2, -1, 0, 1, 2].map(o => supplyMonth(addMonths(cur, o))), mc = supplyMonth(cur);
-  const inv = DB.invoices.filter(i => i.status !== 'Rejected'), acc = DB.invoices.filter(i => i.status === 'Accepted');
-  const pastPlan = sid => { const ms = [-3, -2, -1, 0].map(o => supplyMonth(addMonths(cur, o), sid)); return { e: sum(ms, 'expected'), s: sum(ms, 'supplied') }; };
-  return `${crumb()}<div class="pagehead"><div><h2>Procurement month by month</h2><p>What master suppliers supplied to Dodla, month by month.</p></div></div>
+  // bought by master suppliers from their farmers (9 Dec 2026, client: supply to Dodla and invoices were removed)
+  const cur = monthOf(TODAY), months = [-5, -4, -3, -2, -1, 0].map(o => supplyMonth(addMonths(cur, o))), all = DB.fsup;
+  return `${crumb()}<div class="pagehead"><div><h2>Procurement month by month</h2><p>What master suppliers bought from their farmers, month by month. Click a month for its purchases.</p></div>${dlBtns('purchases')}</div>
   <div class="kpis">
-    <div class="kpi"><div class="k">Invoiced to Dodla</div><div class="v n">${qty(sum(inv, 'kg'))}</div><div class="s">${inrL(sum(inv, 'total'))}</div></div>
-    <div class="kpi"><div class="k">Accepted by Dodla</div><div class="v n">${qty(sum(acc, 'acceptedKg'))}</div><div class="s">${inrL(sum(acc, 'acceptedValue'))}</div></div>
+    <div class="kpi"><div class="k">Bought from farmers</div><div class="v n">${qty(sum(all, 'kg'))}</div><div class="s">all time</div></div>
+    <div class="kpi"><div class="k">Purchase value</div><div class="v n">${inrL(sum(all, 'value'))}</div><div class="s">${plural(all.length, 'purchase', 'purchases')}</div></div>
+    <div class="kpi"><div class="k">Farmers</div><div class="v n">${new Set(all.map(x => x.farmerId)).size}</div><div class="s">who supplied</div></div>
   </div>
-  <section class="card"><div class="card-h"><h3>Month by month</h3></div><div class="tablewrap"><table><thead><tr><th>Month</th><th class="r">Supplied to Dodla</th><th class="r">Invoice value</th></tr></thead><tbody>
-    ${months.map(m => `<tr><td class="nm">${mmy(m.m, 'en', true)}${m.m === cur ? ' · now' : ''}</td><td class="r">${qty(m.supplied)}</td><td class="r">${inr(m.invVal)}</td></tr>`).join('')}</tbody></table></div></section>
-  <section class="card"><div class="card-h"><h3>By master supplier</h3><span class="sub">All time</span></div><div class="tablewrap"><table><thead><tr><th>Master supplier</th><th class="r">Farmers</th><th class="r">Supplied to Dodla</th><th class="r">Accepted</th></tr></thead><tbody>
-    ${liveSup().map(x => { const fs = DB.fsup.filter(y => y.supId === x.id), st = settle(x.id), pp = pastPlan(x.id); return `<tr class="click" data-act="msup" data-id="${x.id}" tabindex="0"><td class="nm">${esc(x.name)}</td><td class="r">${DB.farmers.filter(f => f.supId === x.id && f.active).length}</td><td class="r">${qty(st.invKg)}<div class="sub">${inr(st.invoiced)}</div></td><td class="r">${qty(st.accKg)}<div class="sub">${inr(st.accepted)}</div></td></tr>`; }).join('')}</tbody></table></div></section>`;
+  <section class="card"><div class="card-h"><h3>Month by month</h3></div><div class="tablewrap"><table><thead><tr><th>Month</th><th class="r">Quantity</th><th class="r">Value</th></tr></thead><tbody>
+    ${months.slice().reverse().map(m => `<tr class="click" data-act="mmonth" data-m="${m.m}" data-k="proc" tabindex="0"><td class="nm">${mmy(m.m, 'en', true)}${m.m === cur ? ' · now' : ''}</td><td class="r">${qty(m.procKg)}</td><td class="r">${inr(m.procVal)}</td></tr>`).join('')}</tbody></table></div></section>
+  <section class="card"><div class="card-h"><h3>By master supplier</h3><span class="sub">All time</span></div><div class="tablewrap"><table><thead><tr><th>Master supplier</th><th class="r">Farmers</th><th class="r">Quantity</th><th class="r">Value</th></tr></thead><tbody>
+    ${liveSup().map(x => { const fs = DB.fsup.filter(y => y.supId === x.id); return `<tr class="click" data-act="msup" data-id="${x.id}" data-t="farmers" tabindex="0"><td class="nm">${esc(x.name)}</td><td class="r">${DB.farmers.filter(f => f.supId === x.id && f.active).length}</td><td class="r">${qty(sum(fs, 'kg'))}</td><td class="r">${inr(sum(fs, 'value'))}</td></tr>`; }).join('')}</tbody></table></div></section>`;
 }
 
 /* ---------- users and masters (Admin) ---------- */
@@ -437,7 +424,8 @@ function mMasters() {
 /* ---------- Dodla forms (drawer) ---------- */
 const MFORMS = {
   fund({ sid, kind }) {
-    const list = DB.suppliers.filter(x => x.status === 'Active' || (kind === 'settlement' && x.status === 'Suspended')), cur = sup(sid) || list[0], st = cur ? settle(cur.id) : null;
+    kind = 'advance'; // settlement payments were removed (9 Dec 2026, client)
+    const list = DB.suppliers.filter(x => x.status === 'Active'), cur = sup(sid) || list[0], st = null;
     openDw(`${dwHead(kind === 'advance' ? 'Send funds to a master supplier' : 'Record a settlement payment', kind === 'advance' ? 'Lump-sum advance for farmer advances and operating costs' : 'Payment for accepted supply above the funds already sent')}
     <form id="mFund" data-kind="${kind}" novalidate>
       <div class="f"><label for="dwSup">Master supplier</label>${supSelect(cur && cur.id, 'sid', list)}</div>
@@ -463,7 +451,7 @@ const MFORMS = {
     openDw(`${dwHead('Register a master supplier', 'Registered by Dodla and approved straight away. The supplier signs in with this mobile number.')}<form id="mSupNew" novalidate>${supFields()}<button class="btn pri block" type="submit">Register and approve</button></form>`);
   }
 };
-function fundInfo(sid) { const st = settle(sid), u = util(sid); return `${posText(st.net)} · funds available with supplier ${inr(u.avail)}${st.pendN ? ' · ' + inr(st.pendVal) + ' invoices awaiting acceptance' : ''}`; }
+function fundInfo(sid) { const u = util(sid); return `Funds available with supplier ${inr(u.avail)} · given to farmers ${inr(u.toFarmers)}`; }
 
 /* ======================= DODLA STAFF · PHONE LAYOUT ======================= */
 const MOB = () => S.view === 'phone' || (S.view !== 'web' && matchMedia('(max-width: 820px)').matches);
@@ -471,9 +459,8 @@ const MOB = () => S.view === 'phone' || (S.view !== 'web' && matchMedia('(max-wi
 const apprLists = () => ({
   exp: [...[],
     ].sort((a, b) => a.date < b.date ? 1 : -1),
-  inv: DB.invoices.filter(i => i.status === 'Submitted').map(i => ({ act: 'minv', id: i.id, who: i.invNo, what: sup(i.supId).trade + ' · ' + qty(i.kg), amt: i.total })),
-  sup: DB.suppliers.filter(x => x.status === 'Pending').map(x => ({ act: 'msup', id: x.id, who: x.trade, what: 'New registration · ' + x.district })),
-  rep: DB.srep.filter(r => r.status === 'Submitted').map(r => ({ act: 'msrep', id: r.id, who: sup(r.supId).trade, what: 'Repayment to Dodla · ' + r.mode, amt: r.amount }))
+  inv: [], rep: [], // invoices and repayments to Dodla were removed (9 Dec 2026, client)
+  sup: DB.suppliers.filter(x => x.status === 'Pending').map(x => ({ act: 'msup', id: x.id, who: x.trade, what: 'New registration · ' + x.district }))
 });
 const apprCount = () => { const L = apprLists(); return L.exp.length + L.inv.length + L.sup.length + L.rep.length; };
 // Home table, two options only (client, 28 Nov): Fund position (no month) or Procurement (material, Qty/Value, last 3 months)
@@ -512,8 +499,9 @@ function mApprovals() {
 }
 function mReportsM() {
   // phone Reports: four only (client, 28 Nov); farmers, purchases, expenses and supplier ledgers stay in the web app
-  const R = [['suppliers', 'users', 'Master suppliers'], ['funds', 'cash', 'Funds position'], ['procurement', 'box', 'Supply by month'], ['invoices', 'fileinv', 'Supplies and invoices']];
-  return `<div class="mhead"><div><h2>Reports</h2></div></div><section class="mcard">${R.map(([v, i, l]) => `<button class="mrow" data-act="tab" data-v="${v}" ${v === 'invoices' ? 'data-inv="all"' : ''}><span class="ml"><span class="mic">${ico(i, 18, 1.8)}</span>${l}</span>${ico('chevr', 16)}</button>`).join('')}</section>`;
+  // invoices were removed (9 Dec 2026, client): Supply by month and Supplies and invoices became procurement from farmers
+  const R = [['suppliers', 'users', 'Master suppliers'], ['funds', 'cash', 'Funds position'], ['farmers', 'userplus', 'Farmers'], ['procurement', 'box', 'Procurement by month'], ['purchases', 'plant', 'Bought from farmers']];
+  return `<div class="mhead"><div><h2>Reports</h2></div></div><section class="mcard">${R.map(([v, i, l]) => `<button class="mrow" data-act="tab" data-v="${v}"><span class="ml"><span class="mic">${ico(i, 18, 1.8)}</span>${l}</span>${ico('chevr', 16)}</button>`).join('')}</section>`;
 }
 const mNav = () => { const rep = S.mv === 'reports' || S.mv === 'funds' || S.mv === 'supM' || S.mv === 'supKyc' || S.mv === 'supLst' || S.mv === 'supMon' || REPORT_VIEWS.includes(S.mv), on = k => k === 'reports' ? rep : !rep; return `<nav class="fnav dnav" aria-label="Main"><div class="in">${[['overview', 'home', 'Home'], ['reports', 'ledger', 'Reports']].map(([v, i, l]) => `<button data-act="tab" data-v="${v}" ${on(v) ? 'aria-current="page"' : ''}>${ico(i, 22)}${l}</button>`).join('')}</div></nav>`; };
 
@@ -543,12 +531,12 @@ const MREP = {
     const R = liveSup().map(supRow);
     return mPage('Funds position', 'Dodla funds still with each master supplier',
       `<div class="mtiles"><div class="mtile"><span>Disbursed</span><b class="n">${inrL(sum(R, x => x.u.recv))}</b></div><div class="mtile"><span>To farmers</span><b class="n">${inrL(sum(R, x => x.u.toFarmers))}</b></div><div class="mtile"><span>Own expenses</span><b class="n">${inrL(sum(R, x => x.u.ownExp))}</b></div><div class="mtile"><span>Available</span><b class="n">${inrL(sum(R, x => x.u.avail))}</b></div></div>`,
-      R.map(x => mRow(`data-act="msup" data-id="${x.s.id}" data-t="l3"`, esc(x.s.trade), stShort(x.st), inrL(x.u.avail), x.u.avail < 0 ? 'style="color:var(--bad)"' : '')));
+      R.map(x => mRow(`data-act="msup" data-id="${x.s.id}" data-t="l3"`, esc(x.s.trade), 'Sent ' + inrL(x.u.recv) + ' · to farmers ' + inrL(x.u.toFarmers), inrL(x.u.avail), x.u.avail < 0 ? 'style="color:var(--bad)"' : '')));
   },
   procurement() {
     const cur = monthOf(TODAY), ms = [0, -1, -2, -3, -4, -5].map(o => supplyMonth(addMonths(cur, o)));
-    return mPage('Supply by month', 'Supplied to Dodla, month by month', '',
-      ms.map(d => mRow(`data-act="mmonth" data-m="${d.m}" data-k="sup"`, mmy(d.m, 'en', true) + (d.m === cur ? ' · now' : ''), d.invVal ? 'Invoice value ' + inrL(d.invVal) : 'No invoices', qty(d.supplied))));
+    return mPage('Procurement by month', 'Bought by master suppliers from their farmers', '',
+      ms.map(d => mRow(`data-act="mmonth" data-m="${d.m}" data-k="proc"`, mmy(d.m, 'en', true) + (d.m === cur ? ' · now' : ''), d.procVal ? 'Value ' + inrL(d.procVal) : 'No purchases', qty(d.procKg))));
   },
   invoices() {
     const by = { open: i => i.status === 'Submitted' || i.status === 'Clarification needed', Accepted: i => i.status === 'Accepted', Rejected: i => i.status === 'Rejected', all: () => true }, n = k => DB.invoices.filter(by[k]).length;
@@ -569,8 +557,8 @@ const MREP = {
       list.map(e => mRow(`data-act="${isF ? 'mfexp' : 'msexp'}" data-id="${e.id}"`, esc(isF ? farmer(e.farmerId).name : sup(e.supId).trade), esc((isF ? cat(e.cat).en + ' · ' + sup(e.supId).trade : scat(e.cat).en) + ' · ' + fd(e.date)) + (S.expF === 'all' || e.status === 'Clarification needed' ? ' · ' + e.status : ''), inr(e.amount))), 'No expenses here.');
   },
   ledgers() {
-    return mPage('Supplier ledgers', 'Funds available and settlement with Dodla', '',
-      liveSup().map(supRow).map(x => mRow(`data-act="msup" data-id="${x.s.id}" data-t="l3"`, esc(x.s.trade), stShort(x.st) + (x.fr.outstanding ? ' · farmer advances ' + inrL(x.fr.outstanding) : ''), inrL(x.u.avail), x.u.avail < 0 ? 'style="color:var(--bad)"' : '')));
+    return mPage('Supplier ledgers', 'Funds available and farmer advances', '',
+      liveSup().map(supRow).map(x => mRow(`data-act="msup" data-id="${x.s.id}" data-t="l3"`, esc(x.s.trade), 'Farmer advances ' + inrL(x.fr.outstanding), inrL(x.u.avail), x.u.avail < 0 ? 'style="color:var(--bad)"' : '')));
   }
 };
 
@@ -597,43 +585,30 @@ function mSupPage() {
   const s = sup(S.supPg); if (!s) { S.mv = 'reports'; return mReportsM(); }
   const id = s.id, tab = S.seg.supTab === 'supply' ? 'supply' : 'fund';
   const head = `<button class="back" data-act="supBack">${ico('back', 18, 2.4)}Back</button><div class="mhead"><div><h2>${esc(s.trade)}</h2><p>${esc(s.code)} · ${esc(s.status)}</p></div><button class="apprlink" data-act="supKyc">KYC</button></div>${segBar('supTab', [['fund', 'Ledger'], ['supply', 'Supply']])}`;
+  // Ledger = use of Dodla funds; Supply = bought from farmers (9 Dec 2026, client: invoices, repayments to Dodla and settlement were removed)
   if (tab === 'fund') {
-    const st = settle(id), lk = (k, l) => `<button class="oplink" data-act="supLst" data-k="${k}">${l}</button>`;
-    return head + `<section class="mcard"><div class="mgh">Ledger</div>${opStmt([['', lk('recv', 'Funds disbursed'), inr(st.funds + st.paid)], ['−', lk('supd', 'Items supplied'), inr(st.accepted)], ['−', lk('repd', 'Repaid to Dodla'), inr(st.repd)], ...(st.adjCr || st.adjDr ? [['−', 'Adjustments (credit − debit)', inr(st.adjCr - st.adjDr)]] : []), st.net >= 1 ? ['=', 'Payable to supplier', inr(st.net), 'amb'] : st.net <= -1 ? ['=', 'Receivable from supplier', inr(-st.net)] : ['=', 'Settled', inr(0)]])}
-      ${st.pendN ? `<div class="small muted" style="padding:6px 0 4px">${plural(st.pendN, 'invoice', 'invoices')} waiting for acceptance (${inr(st.pendVal)})</div>` : ''}${st.repPendN ? `<div class="small muted" style="padding:0 0 6px">${plural(st.repPendN, 'repayment', 'repayments')} waiting for approval (${inr(st.repPendVal)})</div>` : ''}</section>
+    const u = util(id), lk = (k, l) => `<button class="oplink" data-act="supLst" data-k="${k}">${l}</button>`;
+    return head + `<section class="mcard"><div class="mgh">Ledger</div>${opStmt([['', lk('recv', 'Funds disbursed'), inr(u.recv)], ['−', 'Given to farmers', inr(u.advGiven)], ...(u.repaid ? [['+', 'Repaid by farmers', inr(u.repaid)]] : []), ['−', 'Own expenses', inr(u.ownExp)], ['=', 'Available balance', inr(u.avail), u.avail < 0 ? 'amb' : '']])}</section>
     ${(() => { const R = ownByCat(id).filter(x => x.v); return R.length ? `<section class="mcard"><div class="mgh">Own expenses <span class="sub">recorded by the supplier</span></div>${opStmt([...R.map((x, i) => [i ? '+' : '', esc(x.c.en), inr(x.v)]), ['=', 'Total own expenses', inr(sum(R, 'v'))]])}</section>` : ''; })()}
-    ${can('pay') && st.net >= 1 ? `<button class="btn good block" data-act="mform" data-form="fund" data-kind="settlement" data-sid="${id}">Pay ${inr(st.net)} owed</button>` : ''}
-    ${can('pay') && s.status === 'Active' ? `<button class="btn ${st.net >= 1 ? '' : 'pri'} block" data-act="mform" data-form="fund" data-kind="advance" data-sid="${id}">Send funds</button>` : ''}
-    ${can('decide') ? `<button class="linkbtn" data-act="mform" data-form="adj" data-sid="${id}">Add an adjustment ›</button>` : ''}`;
+    ${can('pay') && s.status === 'Active' ? `<button class="btn pri block" data-act="mform" data-form="fund" data-kind="advance" data-sid="${id}">Send funds</button>` : ''}`;
   }
-  const st = settle(id), cur = monthOf(TODAY), v = ['month', 'inv', 'date'].includes(S.supV) ? S.supV : 'month';
-  const kgSh = i => S.matF && i.kg ? matPart(i, 'kg') / i.kg : 1, valSh = i => { if (!S.matF) return 1; const all = sum(lineItems(i), 'value'); return all ? matPart(i, 'value') / all : kgSh(i); };
-  const invs = DB.invoices.filter(i => i.supId === id && i.status !== 'Rejected' && hasMat(i)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts), pend = invs.filter(i => i.status === 'Submitted' || i.status === 'Clarification needed');
-  // month on month only, with the material filter; tap a month for its invoices (all materials) or its dated lines (one material)
-  const ms = [0, -1, -2, -3, -4, -5].map(o => { const m = addMonths(cur, o), L = invs.filter(i => monthOf(i.date) === m); return { m, kg: sum(L, i => matPart(i, 'kg')), val: sum(L, i => i.total * valSh(i)) }; });
-  const accL = invs.filter(i => i.status === 'Accepted');
-  return head + `<div class="mtiles"><div class="mtile"><span>Supplied (accepted)</span><b class="n">${qty(sum(accL, i => i.acceptedKg * kgSh(i)))}</b></div><div class="mtile"><span>Value accepted</span><b class="n">${inrL(sum(accL, i => i.acceptedValue * valSh(i)))}</b></div></div>
+  const cur = monthOf(TODAY), buys = DB.fsup.filter(x => x.supId === id && hasMat(x));
+  // month on month, with the material filter; tap a month for its purchases
+  const ms = [0, -1, -2, -3, -4, -5].map(o => { const m = addMonths(cur, o), L = buys.filter(x => monthOf(x.date) === m); return { m, kg: sum(L, x => matPart(x, 'kg')), val: sum(L, x => matPart(x, 'value')) }; });
+  return head + `<div class="mtiles"><div class="mtile"><span>Bought from farmers</span><b class="n">${qty(sum(buys, x => matPart(x, 'kg')))}</b></div><div class="mtile"><span>Purchase value</span><b class="n">${inrL(sum(buys, x => matPart(x, 'value')))}</b></div></div>
     <div class="mctl">${mMatPick()}</div>
-    <section class="mcard"><table class="keep ltab"><thead><tr><th>Month</th><th class="r">Quantity</th><th class="r">Value</th></tr></thead><tbody>${ms.map(d => `<tr ${d.kg || d.val ? `class="click" data-act="supMon" data-m="${d.m}" tabindex="0"` : ''}><td>${mmy(d.m, 'en', true)}</td><td class="r n">${d.kg ? qty(d.kg) : '—'}</td><td class="r n">${d.val ? inrL(d.val) : '—'}</td></tr>`).join('')}</tbody></table></section>
-    ${pend.length ? `<div class="small muted">${plural(pend.length, 'invoice', 'invoices')} waiting for acceptance · ${inr(sum(pend, 'total'))}</div>` : ''}`;
+    <section class="mcard"><table class="keep ltab"><thead><tr><th>Month</th><th class="r">Quantity</th><th class="r">Value</th></tr></thead><tbody>${ms.map(d => `<tr ${d.kg || d.val ? `class="click" data-act="supMon" data-m="${d.m}" tabindex="0"` : ''}><td>${mmy(d.m, 'en', true)}</td><td class="r n">${d.kg ? qty(d.kg) : '—'}</td><td class="r n">${d.val ? inrL(d.val) : '—'}</td></tr>`).join('')}</tbody></table></section>`;
 }
-// one month of supply to Dodla: all materials = invoice-wise; one material = date-wise lines; ⓘ opens the invoice
+// one month of purchases from farmers: date-wise, with farmer; ⓘ opens the purchase
 function mSupMonth() {
   const sp = sup(S.supPg), m = S.supMon; if (!sp || !m) { S.mv = 'supM'; return mSupPage(); }
   const desc = (a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts;
-  const invs = DB.invoices.filter(i => i.supId === sp.id && i.status !== 'Rejected' && monthOf(i.date) === m && hasMat(i)).sort(desc);
-  const info = id => `<button class="infobtn" data-act="minv" data-id="${id}" aria-label="Invoice details">${ico('info', 18)}</button>`;
-  let tbl;
-  if (!S.matF) {
-    tbl = `<table class="keep ltab"><thead><tr><th>Invoice no.</th><th class="r">Value</th><th></th></tr></thead><tbody>${invs.map(i => `<tr><td><span class="mono">${esc(i.invNo)}</span><div class="small muted">${fd(i.date)}${i.status === 'Accepted' ? '' : ' · <span class="pend">' + (i.status === 'Submitted' ? 'Waiting' : esc(i.status)) + '</span>'}</div></td><td class="r n">${inr(i.total)}</td><td class="r">${info(i.id)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="r n">${inr(sum(invs, 'total'))}</td><td></td></tr></tbody></table>`;
-  } else {
-    const L = invs.flatMap(i => lineItems(i).filter(x => x.material === S.matF).map(x => ({ i, x })));
-    const rate = ({ x }) => rateMT(x.value, x.kg);
-    tbl = `<table class="keep ltab"><thead><tr><th>Date</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Value</th><th></th></tr></thead><tbody>${L.map(r => `<tr><td class="d">${fd(r.i.date)}</td><td class="r n">${qty(r.x.kg)}</td><td class="r n">${rate(r)}</td><td class="r n">${r.x.value ? inr(r.x.value) : '—'}</td><td class="r">${info(r.i.id)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="r n">${qty(sum(L, r => r.x.kg))}</td><td></td><td class="r n">${inr(sum(L, r => r.x.value || 0))}</td><td></td></tr></tbody></table>`;
-  }
-  return `<button class="back" data-act="supToPage">${ico('back', 18, 2.4)}${esc(sp.trade)}</button><div class="mhead"><div><h2>${mmy(m, 'en', true)}</h2><p>${esc(sp.trade)} · ${S.matF ? esc(mat(S.matF).en) : 'All materials'} · supplied to Dodla</p></div></div>
+  const L = DB.fsup.filter(x => x.supId === sp.id && monthOf(x.date) === m && hasMat(x)).sort(desc);
+  const info = id => `<button class="infobtn" data-act="mfsup" data-id="${id}" aria-label="Purchase details">${ico('info', 18)}</button>`;
+  const tbl = `<table class="keep ltab"><thead><tr><th>Date</th><th class="r">Qty</th><th class="r">Value</th><th></th></tr></thead><tbody>${L.map(x => `<tr><td class="d">${fd(x.date)}<div class="small muted">${esc(farmer(x.farmerId).name)}</div></td><td class="r n">${qty(matPart(x, 'kg'))}</td><td class="r n">${inr(matPart(x, 'value'))}</td><td class="r">${info(x.id)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="r n">${qty(sum(L, x => matPart(x, 'kg')))}</td><td class="r n">${inr(sum(L, x => matPart(x, 'value')))}</td><td></td></tr></tbody></table>`;
+  return `<button class="back" data-act="supToPage">${ico('back', 18, 2.4)}${esc(sp.trade)}</button><div class="mhead"><div><h2>${mmy(m, 'en', true)}</h2><p>${esc(sp.trade)} · ${S.matF ? esc(mat(S.matF).en) : 'All materials'} · bought from farmers</p></div></div>
   <div class="mctl">${mMatPick()}</div>
-  <section class="mcard">${invs.length ? tbl : '<div class="empty">Nothing supplied this month.</div>'}</section>`;
+  <section class="mcard">${L.length ? tbl : '<div class="empty">Nothing bought this month.</div>'}</section>`;
 }
 function supL3Dw(i) {
   const r = l3Rows(S.supPg)[i]; if (!r) return;
@@ -665,8 +640,8 @@ function dwSrep(id) {
 
 function mSupList() {
   const sp = sup(S.supPg); if (!sp) { S.mv = 'reports'; return mReportsM(); }
-  const k = ['recv', 'supd', 'repd'].includes(S.supLk) ? S.supLk : 'recv', desc = (a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts;
-  const L = k === 'recv' ? DB.funds.filter(f => f.supId === sp.id).sort(desc).map(f => ({ act: `data-act="fundrow" data-id="${f.id}"`, date: f.date, v: f.amount, ok: true, sub: f.kind === 'advance' ? '' : 'Settlement paid' }))
+  const k = 'recv', desc = (a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts; // only funds remain (9 Dec 2026)
+  const L = k === 'recv' ? DB.funds.filter(f => f.supId === sp.id && f.kind === 'advance').sort(desc).map(f => ({ act: `data-act="fundrow" data-id="${f.id}"`, date: f.date, v: f.amount, ok: true, sub: f.kind === 'advance' ? '' : 'Settlement paid' }))
     : k === 'supd' ? DB.invoices.filter(i => i.supId === sp.id).sort(desc).map(i => ({ act: `data-act="minv" data-id="${i.id}"`, date: i.date, v: i.status === 'Accepted' ? i.acceptedValue : i.total, ok: i.status === 'Accepted', sub: esc(i.invNo) + (i.status === 'Accepted' ? '' : ` · <span class="pend">${i.status === 'Submitted' ? 'Waiting' : esc(i.status)}</span>`) }))
     : DB.srep.filter(x => x.supId === sp.id).sort(desc).map(x => ({ act: `data-act="msrep" data-id="${x.id}"`, date: x.date, v: x.amount, ok: x.status === 'Approved', sub: x.status === 'Approved' ? '' : `<span class="pend">${x.status === 'Submitted' ? 'Waiting' : esc(x.status)}</span>` }));
   const title = { recv: 'Funds disbursed', supd: 'Items supplied', repd: 'Repaid to Dodla' }[k];

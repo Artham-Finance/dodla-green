@@ -1,12 +1,12 @@
 // Ledger (prototype sAccount): Farmer | Own account. Farmer is the farmer
-// register (FM code · mobile · name); Own account is the account with Dodla
+// register (FM code · mobile · name); Own account is the use of Dodla funds
 // written as a sum, then own expenses by category. Reference: s06, s07, s07b.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { IconBtn } from '@/components/sup/parts';
-import { Btn, Card, Chev, ErrorBox, ListCard, Loading, PageHead, Screen, Seg, StmtRow, T } from '@/components/ui';
+import { Card, Chev, ErrorBox, ListCard, Loading, PageHead, Screen, Seg, StmtRow, T } from '@/components/ui';
 import { C, fontFor } from '@/constants/theme';
 import { useSession } from '@/ctx';
 import type { Books, FarmerRow } from '@/lib/books';
@@ -70,7 +70,7 @@ function OwnAccount() {
   const { data: b, error } = useLoad<Books>('/me/books');
   const { data: m } = useLoad<Masters>('/masters');
   if (!b) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />;
-  const a = b.account, owed = -a.net, active = me?.status === 'Active';
+  const f = b.fundsInHand, active = me?.status === 'Active';
   const list = (k: string, cat?: string) => () => router.push({ pathname: '/ledger/own-list', params: cat !== undefined ? { k, cat } : { k } });
   // one line per category: every active category, and any old one with entries
   const own = b.ownExpenses.filter(e => e.status !== 'Rejected');
@@ -80,31 +80,22 @@ function OwnAccount() {
   const tot = rows.reduce((x, r) => x + r.v, 0);
   return (
     <>
-      <Card title={t('Account with Dodla')}>
+      {/* use of Dodla funds (9 Dec 2026, client): invoices, repayments to Dodla and the settlement balance were removed */}
+      <Card title={t('Use of Dodla funds')}>
         <View>
-          <StmtRow first label={t('Received from Dodla')} value={inr(a.funds + a.paid)} onPress={list('recv')} />
-          <StmtRow op="−" label={t('Supplied to Dodla')} value={inr(a.accepted)} onPress={list('supd')} />
-          <StmtRow op="−" label={t('Repaid to Dodla')} value={inr(a.repd)} onPress={list('repd')} />
-          {a.adjCr || a.adjDr ? <StmtRow op="−" label={t('Adjustments (credit − debit)')} value={inr(a.adjCr - a.adjDr)} /> : null}
-          {owed >= 1 ? <StmtRow op="=" eq label={t('Outstanding to Dodla')} value={inr(owed)} />
-            : owed <= -1 ? <StmtRow op="=" eq amber label={t('Dodla owes you')} value={inr(-owed)} />
-            : <StmtRow op="=" eq label={t('Settled')} value={inr(0)} />}
+          <StmtRow first label={t('Received from Dodla')} value={inr(f.received)} onPress={list('recv')} />
+          <StmtRow op="−" label={t('Advances given to farmers')} value={inr(f.advancesGiven ?? f.givenToFarmers)} />
+          {f.repaidByFarmers ? <StmtRow op="+" label={t('Repaid by farmers')} value={inr(f.repaidByFarmers)} /> : null}
+          <StmtRow op="−" label={t('Own expenses')} value={inr(f.ownExpenses)} />
+          <StmtRow op="=" eq amber={f.available < 0} label={t('Dodla funds still with you')} value={inr(f.available)} />
         </View>
-        {a.pendN || a.repPendN ? (
-          <View style={{ marginTop: 8 }}>
-            {a.pendN ? <T size={14} color={C.muted}>{t('Invoices waiting for acceptance: {n} ({a})', { n: a.pendN, a: inr(a.pendVal) })}</T> : null}
-            {a.repPendN ? <T size={14} color={C.muted}>{t('Repayments waiting for approval: {n} ({a})', { n: a.repPendN, a: inr(a.repPendVal) })}</T> : null}
-          </View>
-        ) : null}
       </Card>
-      {active && owed >= 1 ? <Btn label={t('Repay Dodla')} onPress={() => router.push('/ledger/repay-dodla')} /> : null}
 
       <Card title={t('Own expenses')}>
         <View>
           {rows.map((r, i) => <StmtRow key={r.c.id} first={i === 0} op={i ? '+' : ''} label={t(r.c.en)} value={inr(r.v)} onPress={list('ownx', r.c.id)} />)}
           <StmtRow op="=" eq first={!rows.length} label={t('Total own expenses')} value={inr(tot)} onPress={list('ownx', '')} />
         </View>
-        <T size={14} color={C.muted} style={{ marginTop: 8 }}>{t('Your own costs. Kept apart from the account with Dodla.')}</T>
       </Card>
       {active ? <IconBtn block icon="plus" label={t('Add own expense')} onPress={() => router.push('/ledger/own-expense')} /> : null}
     </>

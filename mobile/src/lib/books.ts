@@ -1,6 +1,6 @@
 // Shapes of the money endpoints (backend/src/routes/books.ts, farmers.ts).
 export interface Books {
-  fundsInHand: { received: number; givenToFarmers: number; ownExpenses: number; available: number };
+  fundsInHand: { received: number; advancesGiven: number; repaidByFarmers: number; givenToFarmers: number; ownExpenses: number; available: number };
   account: { funds: number; paid: number; accepted: number; repd: number; adjCr: number; adjDr: number; net: number; pendN: number; pendVal: number; repPendN: number; repPendVal: number; position: string };
   farmers: { count: number; advanceOutstanding: number; payableToFarmers: number; kgBought: number; valueBought: number };
   funds: { id: number; kind: 'advance' | 'settlement'; date: string; amount: number; utr: string; at: string }[];

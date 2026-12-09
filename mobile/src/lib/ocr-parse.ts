@@ -17,7 +17,7 @@ const after = (lines: string[], re: RegExp) => { const l = lines.find(s => re.te
 /** 14/11/2026 → 2026-11-14 */
 export const dmyToIso = (s: string) => { const m = String(s || '').match(/(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
 // material ids kept from the web app's lists (Coleus Wet Root = fresh, Wet Stem = leaf, Dry Root = dried)
-const matOf = (u: string) => (/DRIED|DRY|FINGER|POLISH|BULB/.test(u) ? 'dried' : /LEAF|LEAVES/.test(u) ? 'leaf' : /TURMERIC|HALDI|MANJAL|PASUPU/.test(u) ? 'fresh' : '');
+const matOf = (u: string) => (/DRIED|DRY|FINGER|POLISH|BULB/.test(u) ? 'dried' : /LEAF|LEAVES/.test(u) ? 'leaf' : /TURMERIC|HALDI|MANJAL|PASUPU|RAW MATERIAL/.test(u) ? 'fresh' : '');
 const qtyOf = (text: string): { v: number; unit: Unit } | null => {
   const q = text.match(/([\d,]+(?:\.\d+)?)\s*(KGS?|KILOGRAMS?|QTLS?|QUINTALS?|MTS?|TONNES?)\b/i);
   if (!q) return null;

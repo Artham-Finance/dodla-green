@@ -1,5 +1,6 @@
 // Funds position (MREP.funds; reference shot d06): four small totals, then
-// one row per master supplier: settlement on the sub-line, funds available.
+// one row per master supplier: sent and given to farmers on the sub-line,
+// funds available. Settlement was removed on 9 Dec 2026 (client).
 import { router } from 'expo-router';
 
 import { goBack, inrL, MCard, MRow, Empty } from '@/components/staff/kit';
@@ -8,10 +9,9 @@ import { C } from '@/constants/theme';
 import { useLoad } from '@/lib/use-load';
 
 interface Pos {
-  totals: { disbursed: number; toFarmers: number; ownExpenses: number; available: number };
-  suppliers: { id: number; name: string; available: number; net: number }[];
+  totals: { disbursed: number; advancesGiven: number; repaidByFarmers: number; toFarmers: number; ownExpenses: number; available: number };
+  suppliers: { id: number; name: string; available: number; disbursed: number; advancesGiven: number; repaidByFarmers: number }[];
 }
-const stShort = (net: number) => (net >= 1 ? 'Dodla owes ' + inrL(net) : net <= -1 ? 'Advance with supplier ' + inrL(-net) : 'Settled');
 
 export default function FundsReport() {
   const { data: p, error, loading, reload } = useLoad<Pos>('/funds-position');
@@ -24,15 +24,18 @@ export default function FundsReport() {
         <>
           <Tiles>
             <Tile label="Disbursed" value={inrL(p.totals.disbursed)} />
-            <Tile label="To farmers" value={inrL(p.totals.toFarmers)} />
+            <Tile label="Given to farmers" value={inrL(p.totals.advancesGiven)} />
           </Tiles>
           <Tiles>
+            <Tile label="Repaid by farmers" value={inrL(p.totals.repaidByFarmers)} />
             <Tile label="Own expenses" value={inrL(p.totals.ownExpenses)} />
+          </Tiles>
+          <Tiles>
             <Tile label="Available" value={inrL(p.totals.available)} />
           </Tiles>
           <MCard>
             {p.suppliers.length ? p.suppliers.map((x, k) => (
-              <MRow key={x.id} first={k === 0} title={x.name} sub={stShort(x.net)} fig={inrL(x.available)} figColor={x.available < 0 ? C.bad : undefined}
+              <MRow key={x.id} first={k === 0} title={x.name} sub={'Sent ' + inrL(x.disbursed) + ' · to farmers ' + inrL(x.advancesGiven)} fig={inrL(x.available)} figColor={x.available < 0 ? C.bad : undefined}
                 onPress={() => router.push(`/suppliers/${x.id}`)} />
             )) : <Empty>No active master suppliers yet.</Empty>}
           </MCard>

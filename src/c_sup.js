@@ -13,7 +13,7 @@ const supPage = (title, sub) => `<div class="fhead"><div><h1>${title}</h1>${sub 
 // every "add" action lives behind one + button (bottom right) on the main tabs
 // two groups in workflow order: farmer transactions, then the supplier's own
 const ADD = [['Farmer transactions', 'farm', [['farmerNew', 'userplus', 'Add a farmer'], ['payNew', 'cash', 'Pay farmer'], ['supNew', 'plant', 'Buy from farmer'], ['repNew', 'refund', 'Repayment']]],
-  ['Other transactions', 'oth', [['invNew', 'fileinv', 'Invoice to Dodla'], ['ownNew', 'purse', 'Own expense']]]];
+  ['Other transactions', 'oth', [['ownNew', 'purse', 'Own expense']]]]; // Invoice to Dodla removed (9 Dec 2026, client)
 const fab = () => `<div class="fab" id="fab"><div class="fabback" data-act="fab"></div><div class="fabsheet" role="dialog" aria-label="${t('What would you like to add?')}"><h3>${t('What would you like to add?')}</h3>${ADD.map(([g, c, items]) => `<div class="addgrp ${c}"><div class="addlbl">${t(g)}</div>${items.map(([v, i, l]) => `<button class="additem" data-act="sgo" data-v="${v}"><span class="ic">${ico(i, 20, 1.8)}</span><span class="lbl">${t(l)}</span>${ico('chevr', 18)}</button>`).join('')}</div>`).join('')}</div>
   <button class="fabbtn" data-act="fab" aria-expanded="false" aria-controls="fab" aria-label="${t('Add')}">${ico('plus', 28, 2.6)}</button></div>`;
 const linkAttrs = l => { const m = typeof l === 'string' && l.match(/^<button class="oplink" ([^>]*)>([\s\S]*)<\/button>$/); return m ? { attrs: m[1], text: m[2] } : null; };
@@ -24,7 +24,10 @@ function supApp(s) {
   if (S.sv === 'money') S.sv = 'home'; // the Money tab was removed
   if (S.sv === 'advNew') S.sv = 'payNew';
   if (S.sv === 'planNew') S.sv = 'home'; // supply plan removed (1 Dec)
-  if (S.sv === 'supply') { S.sv = 'account'; S.seg.acct = 'supd'; } // the Supply tab was removed (30 Nov)
+  if (S.sv === 'supply') { S.sv = 'account'; S.seg.acct = 'own'; } // the Supply tab was removed (30 Nov)
+  // invoices to Dodla, repayments to Dodla and the account with Dodla were removed (9 Dec 2026, client)
+  if (S.sv === 'invNew' || S.sv === 'srepNew') S.sv = 'home';
+  if (S.sv === 'account' && ['supd', 'repd'].includes(S.seg.acct)) S.seg.acct = 'own';
   if (S.sv === 'farmers') { S.sv = 'account'; S.seg.acct = 'farmer'; }
   if (S.sv === 'account' && ['dodla', 'funds'].includes(S.seg.acct)) S.seg.acct = 'own';
   if (S.sv === 'account' && S.seg.acct === 'profile') { S.sv = 'profile'; S.seg.acct = 'farmer'; } // old links to the Farmers tab
@@ -50,10 +53,7 @@ function sPending(s) {
 }
 function sHome(s) {
   const u = util(s.id), fr = farmRoll(s.id);
-  const clF = DB.fexp.filter(e => e.supId === s.id && e.status === 'Clarification needed').length, clO = DB.sexp.filter(e => e.supId === s.id && e.status === 'Clarification needed').length, clI = DB.invoices.filter(i => i.supId === s.id && i.status === 'Clarification needed').length;
-  const alerts = [
-    clI ? ['account', 'supd', t('Dodla asked about invoices: {n}', { n: clI })] : null
-  ].filter(Boolean);
+  const alerts = []; // the queried-invoice alert went with invoices (9 Dec 2026)
   return `<button class="fhead mehead" data-act="sgo" data-v="profile" aria-label="${t('My profile')}"><div><h1>${t('Hello')}, ${esc(s.contact.replace(/^[A-Z]\.\s*/, '').split(' ')[0])}</h1><p>${esc(s.trade)} · ${esc(s.code)}</p></div>${ico('chevr', 20)}</button>
   <section class="bal">${sprig(true, 'balart')}
     <div class="k">${t('Dodla funds still with you')}</div><div class="v n">${inrL(u.avail)}</div>
@@ -210,11 +210,11 @@ function sAccount(s) {
   if (k === 'ownx') return ownExpList(s);
   const seg = segBar('acct', [['farmer', t('Farmer')], ['own', t('Own account')]]);
   if (k === 'farmer') return `${supPage(t('Ledger'), esc(s.trade))}${seg}${farmerList(s)}`;
-  if (['recv', 'supd', 'repd'].includes(k)) return ownList(s, k);
-  const st = settle(s.id), owed = -st.net, lk = (v, l) => `<button class="oplink" data-act="sgo" data-v="account" data-seg="${v}">${l}</button>`;
-  let body = `<div class="fcard"><h3>${t('Account with Dodla')}</h3>${opStmt([['', lk('recv', t('Received from Dodla')), inr(st.funds + st.paid)], ['−', lk('supd', t('Supplied to Dodla')), inr(st.accepted)], ['−', lk('repd', t('Repaid to Dodla')), inr(st.repd)], ...(st.adjCr || st.adjDr ? [['−', t('Adjustments (credit − debit)'), inr(st.adjCr - st.adjDr)]] : []), owed >= 1 ? ['=', t('Outstanding to Dodla'), inr(owed)] : owed <= -1 ? ['=', t('Dodla owes you'), inr(-owed), 'amb'] : ['=', t('Settled'), inr(0)]])}
-    ${st.pendN ? `<div class="small muted" style="margin-top:8px">${t('Invoices waiting for acceptance: {n} ({a})', { n: st.pendN, a: inr(st.pendVal) })}</div>` : ''}${st.repPendN ? `<div class="small muted">${t('Repayments waiting for approval: {n} ({a})', { n: st.repPendN, a: inr(st.repPendVal) })}</div>` : ''}</div>
-    ${s.status === 'Active' && owed >= 1 ? `<button class="btn pri block" data-act="sgo" data-v="srepNew">${t('Repay Dodla')}</button>` : ''}
+  if (k === 'recv') return ownList(s, k);
+  if (k !== 'own') k = S.seg.acct = 'own';
+  // Own account = use of Dodla funds (9 Dec 2026, client): invoices, repayments to Dodla and the settlement balance were removed
+  const u = util(s.id), lk = (v, l) => `<button class="oplink" data-act="sgo" data-v="account" data-seg="${v}">${l}</button>`;
+  let body = `<div class="fcard"><h3>${t('Use of Dodla funds')}</h3>${opStmt([['', lk('recv', t('Received from Dodla')), inr(u.recv)], ['−', t('Advances given to farmers'), inr(u.advGiven)], ...(u.repaid ? [['+', t('Repaid by farmers'), inr(u.repaid)]] : []), ['−', t('Own expenses'), inr(u.ownExp)], ['=', t('Dodla funds still with you'), inr(u.avail), u.avail < 0 ? 'amb' : '']])}</div>
     ${ownExpCard(s)}`;
   return `${supPage(t('Ledger'), esc(s.trade))}${seg}${body}`;
 }
@@ -222,8 +222,7 @@ function sAccount(s) {
 const oxk = (k, l) => `<button class="oplink" data-act="ownx" data-k="${k}">${l}</button>`;
 function ownExpCard(s) {
   const R = ownByCat(s.id), tot = sum(R, 'v');
-  return `<div class="fcard"><h3>${t('Own expenses')}</h3>${opStmt([...R.map((x, i) => [i ? '+' : '', oxk(x.c.id, esc(t(x.c.en))), inr(x.v)]), ['=', oxk('', t('Total own expenses')), inr(tot)]])}
-    <div class="small muted" style="margin-top:8px">${t('Your own costs. Kept apart from the account with Dodla.')}</div></div>
+  return `<div class="fcard"><h3>${t('Own expenses')}</h3>${opStmt([...R.map((x, i) => [i ? '+' : '', oxk(x.c.id, esc(t(x.c.en))), inr(x.v)]), ['=', oxk('', t('Total own expenses')), inr(tot)]])}</div>
     ${s.status === 'Active' ? `<button class="btn block" data-act="sgo" data-v="ownNew">${ico('plus', 18)} ${t('Add own expense')}</button>` : ''}`;
 }
 function ownExpList(s) {
@@ -237,7 +236,7 @@ function ownExpList(s) {
 function ownList(s, k) {
   const back = `<button class="back" data-act="sgo" data-v="account" data-seg="own">${ico('back', 18, 2.4)}${t('Back')}</button>`;
   const desc = (a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts;
-  const L = k === 'recv' ? DB.funds.filter(f => f.supId === s.id).sort(desc).map(f => ({ act: `data-act="ownrow" data-k="recv" data-id="${f.id}"`, date: f.date, v: f.amount, sub: f.kind === 'advance' ? '' : t('Settlement payment from Dodla') }))
+  const L = k === 'recv' ? DB.funds.filter(f => f.supId === s.id && f.kind === 'advance').sort(desc).map(f => ({ act: `data-act="ownrow" data-k="recv" data-id="${f.id}"`, date: f.date, v: f.amount, sub: f.kind === 'advance' ? '' : t('Settlement payment from Dodla') }))
     : k === 'supd' ? DB.invoices.filter(i => i.supId === s.id).sort(desc).map(i => ({ act: `data-act="supinv" data-id="${i.id}"`, date: i.date, v: i.status === 'Accepted' ? i.acceptedValue : i.total, ok: i.status === 'Accepted', sub: esc(i.invNo) + (i.status === 'Accepted' ? '' : ` · <span class="pend">${i.status === 'Clarification needed' ? t('Dodla asked a question') : t(i.status === 'Submitted' ? 'Waiting' : i.status)}</span>`) }))
     : DB.srep.filter(r => r.supId === s.id).sort(desc).map(r => ({ act: `data-act="ownrow" data-k="repd" data-id="${r.id}"`, date: r.date, v: r.amount, sub: r.status === 'Approved' ? '' : `<span class="pend">${t(r.status === 'Submitted' ? 'Waiting' : r.status)}</span>` }));
   const tot = k === 'repd' ? sum(DB.srep.filter(r => r.supId === s.id && r.status === 'Approved'), 'amount') : k === 'supd' ? sum(L.filter(r => r.ok), 'v') : sum(L, 'v');

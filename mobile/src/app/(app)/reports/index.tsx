@@ -1,5 +1,7 @@
-// Reports on a phone (the prototype's mReportsM; reference shot d03): four
-// reports only (client, 28 Nov).
+// Reports on a phone (the prototype's mReportsM; reference shot d03).
+// 9 Dec 2026 (client): Dodla tracks funds sent, advances to farmers, farmer
+// repayments and purchases from farmers, so the invoice reports became
+// Procurement by month and Bought from farmers.
 import { router, type Href } from 'expo-router';
 
 import { MCard, Mic, MRow } from '@/components/staff/kit';
@@ -9,8 +11,8 @@ import type { IconName } from '@/constants/icons';
 const R: [Href, IconName, string][] = [
   ['/reports/suppliers', 'users', 'Master suppliers'],
   ['/reports/funds', 'cash', 'Funds position'],
-  ['/reports/supply', 'box', 'Supply by month'],
-  ['/reports/invoices', 'fileinv', 'Supplies and invoices'],
+  ['/reports/supply', 'box', 'Procurement by month'],
+  ['/reports/purchases', 'plant', 'Bought from farmers'],
 ];
 
 export default function Reports() {

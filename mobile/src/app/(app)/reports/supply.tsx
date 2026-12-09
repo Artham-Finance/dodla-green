@@ -1,31 +1,31 @@
-// Supply by month (MREP.procurement; reference shots d07, d07b): the last six
-// months of supply to Dodla; a month opens its sheet, by master supplier.
-import { useState } from 'react';
+// Procurement by month (MREP.procurement): the last six months of what master
+// suppliers bought from their farmers. A month opens Bought from farmers for
+// that month. Supply to Dodla (invoices) was removed on 9 Dec 2026 (client).
+import { router } from 'expo-router';
 
 import { curMonth, goBack, inrL, MCard, mmy, MRow, qty } from '@/components/staff/kit';
-import { lastMonths, MonthSheet, supplyMonth, type InvRow, type LiveSup } from '@/components/staff/supply';
+import { inMonth, totals, type PurchaseRow } from '@/components/staff/purchases';
+import { lastMonths } from '@/components/staff/supply';
 import { Back, ErrorBox, Loading, PageHead, Screen } from '@/components/ui';
 import { useLoad } from '@/lib/use-load';
 
-export default function SupplyReport() {
-  const invs = useLoad<InvRow[]>('/invoices');
-  const pos = useLoad<{ suppliers: LiveSup[] }>('/funds-position');
-  const [m, setM] = useState<string | null>(null);
+export default function ProcurementReport() {
+  const buys = useLoad<PurchaseRow[]>('/purchases');
   const cur = curMonth();
   return (
-    <Screen onRefresh={invs.reload} refreshing={!!invs.data && invs.loading}>
+    <Screen onRefresh={buys.reload} refreshing={!!buys.data && buys.loading}>
       <Back label="Reports" onPress={() => goBack('/reports')} />
-      <PageHead title="Supply by month" sub="Supplied to Dodla, month by month" />
-      <ErrorBox>{invs.error}</ErrorBox>
-      {!invs.data ? <Loading /> : (
+      <PageHead title="Procurement by month" sub="Bought by master suppliers from their farmers" />
+      <ErrorBox>{buys.error}</ErrorBox>
+      {!buys.data ? <Loading /> : (
         <MCard>
           {lastMonths().map((mm, k) => {
-            const d = supplyMonth(invs.data!, mm);
-            return <MRow key={mm} first={k === 0} title={mmy(mm) + (mm === cur ? ' · now' : '')} sub={d.invVal ? 'Invoice value ' + inrL(d.invVal) : 'No invoices'} fig={qty(d.supplied)} onPress={() => setM(mm)} />;
+            const L = inMonth(buys.data!, mm), d = totals(L);
+            return <MRow key={mm} first={k === 0} title={mmy(mm) + (mm === cur ? ' · now' : '')} sub={L.length ? 'Value ' + inrL(d.value) : 'No purchases'} fig={qty(d.kg)}
+              onPress={() => router.push({ pathname: '/reports/purchases', params: { m: mm } })} />;
           })}
         </MCard>
       )}
-      <MonthSheet m={m} invs={invs.data ?? []} sups={pos.data?.suppliers ?? []} onMonth={setM} onClose={() => setM(null)} />
     </Screen>
   );
 }

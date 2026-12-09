@@ -277,6 +277,8 @@ button.cstat:hover b,button.cstat:focus-visible b{color:var(--accent)}
 `;
 let head = lines(1, 361) + css + lines(362, 386);
 head = sub(head, '<small>Advances · Expenses · Procurement</small>', '<small>Master suppliers · Farmers · Procurement</small>');
+head = sub(head, '<title>Dodla Green</title>', '<title>DNP RM</title>');
+head = sub(head, '<b>Dodla Green</b>', '<b>DNP RM</b>');
 let a = part('a_core.js'); a = sub(a, '@@HELPERS@@', lines(389, 413)); a = sub(a, '@@ICONS@@', lines(478, 498)); a = sub(a, '@@SPRIG@@', lines(780, 806));
 let b = part('b_ui.js'); b = sub(b, '@@SHRINK@@', lines(1701, 1705)); b = sub(b, '@@OCR@@', lines(1578, 1593)); b = sub(b, '@@AMOUNT@@', lines(1610, 1655));
 let e = part('e_events.js'); e = sub(e, '@@TIP@@', lines(1923, 1929));

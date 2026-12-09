@@ -6,12 +6,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PhotoSlot } from '@/components/photo-picker';
 import { PendingView, SuspendNote } from '@/components/sup/status';
-import { Card, Chev, ErrorBox, Hero, LinkArrow, ListCard, Loading, Muted, Note, PageHead, Screen, T, Table, Tile, Tiles } from '@/components/ui';
+import { Card, Chev, ErrorBox, Hero, LinkArrow, ListCard, Loading, Muted, PageHead, Screen, T, Table, Tile, Tiles } from '@/components/ui';
 import { C } from '@/constants/theme';
 import { useSession } from '@/ctx';
 import { upload } from '@/lib/api';
 import type { Books } from '@/lib/books';
-import { inr, lakhs } from '@/lib/format';
+import { inr, lakhs, qty } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { DOC_TYPES, type DocType, type SupplierDetail } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
@@ -76,7 +76,6 @@ function SupplierMoney() {
   const { data: b, error } = useLoad<Books>('/me/books');
   if (!b) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />;
   const f = b.fundsInHand;
-  const clar = b.invoices.filter(i => i.status === 'Clarification needed');
   return (
     <>
       <Hero label={t('Dodla funds still with you')} value={lakhs(f.available)} split={[
@@ -84,11 +83,6 @@ function SupplierMoney() {
         { k: t('Given to farmers'), v: lakhs(f.givenToFarmers) },
         { k: t('Own expenses'), v: lakhs(f.ownExpenses) },
       ]} />
-      {clar.length ? (
-        <Pressable onPress={() => router.push({ pathname: '/ledger/own-list', params: { k: 'supd' } })} accessibilityRole="link">
-          <Note title={t('Dodla asked a question')}>{`${clar[0].invNo}: ${clar[0].note} ›`}</Note>
-        </Pressable>
-      ) : null}
       <Card title={t('Your farmers')} onTitle={() => router.push('/ledger')}>
         <KRow k={t('Active farmers')} v={String(b.farmers.count)} first />
         <KRow k={t('Advances outstanding')} v={inr(b.farmers.advanceOutstanding)} />
@@ -113,7 +107,7 @@ function KRow({ k, v, first }: { k: string; v: string; first?: boolean }) {
 
 // ── Dodla staff ────────────────────────────────────────────────────────────
 interface Position {
-  totals: { disbursed: number; toFarmers: number; ownExpenses: number; available: number };
+  totals: { disbursed: number; advancesGiven: number; repaidByFarmers: number; toFarmers: number; ownExpenses: number; available: number; kgBought: number; valueBought: number };
   suppliers: { id: number; name: string; available: number; pendingInvoices: number; pendingRepayments: number }[];
 }
 const greeting = () => {
@@ -127,7 +121,8 @@ function StaffHome() {
   const pos = useLoad<Position>('/funds-position');
   const reload = () => { counts.reload(); pos.reload(); };
   const c = counts.data, p = pos.data;
-  const waiting = p && c ? c.pending + p.suppliers.reduce((a, x) => a + x.pendingInvoices + x.pendingRepayments, 0) : 0;
+  // only new registrations wait on staff now (9 Dec 2026: invoices and repayments to Dodla were removed)
+  const waiting = c ? c.pending : 0;
   return (
     <Screen onRefresh={reload} refreshing={counts.loading || pos.loading} gap={14}>
       <PageHead big title={`${greeting()}, ${firstName(me!.name)}`}
@@ -139,6 +134,14 @@ function StaffHome() {
           <Tiles>
             <Tile label="Funds disbursed" value={lakhs(p.totals.disbursed)} />
             <Tile label="Available with suppliers" value={lakhs(p.totals.available)} />
+          </Tiles>
+          <Tiles>
+            <Tile label="Given to farmers" value={lakhs(p.totals.advancesGiven)} />
+            <Tile label="Repaid by farmers" value={lakhs(p.totals.repaidByFarmers)} />
+          </Tiles>
+          <Tiles>
+            <Tile label="Bought from farmers" value={lakhs(p.totals.valueBought)} />
+            <Tile label="Quantity bought" value={qty(p.totals.kgBought)} />
           </Tiles>
           <ListCard title="Fund position" style={{ paddingBottom: 14 }}>
             <Table cols={[{ label: 'Master supplier', flex: 2 }, { label: 'Available', right: true }]}

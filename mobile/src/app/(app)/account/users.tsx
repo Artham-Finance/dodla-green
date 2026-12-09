@@ -106,7 +106,7 @@ function AddUser({ onAdded }: { onAdded: (u: StaffUser) => void }) {
       <Field label="User ID" value={login} onChangeText={t => setLogin(t.toLowerCase())} autoCapitalize="none" autoCorrect={false} />
       <Field label="Temporary password" value={pw} onChangeText={setPw} autoCapitalize="none" autoCorrect={false} placeholder="At least 8 characters" />
       <Chips label="Role" options={ROLES} value={role} onChange={setRole} />
-      <T size={13} color={C.muted}>Admin: everything. Management: approves suppliers, expenses and invoices. Accounts: sends funds and settlement payments.</T>
+      <T size={13} color={C.muted}>Admin: everything. Management: approves suppliers and expenses. Accounts: sends funds.</T>
       <ErrorBox>{err}</ErrorBox>
       <Btn label="Add user" onPress={add} busy={busy} disabled={!name.trim() || !login.trim() || pw.length < 8} />
     </Card>

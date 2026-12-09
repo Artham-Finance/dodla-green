@@ -1,4 +1,4 @@
-// The prototype's top bar (.top): logo and "Dodla Green" on the left; on the
+// The prototype's top bar (.top): logo and "DNP RM" on the left; on the
 // right the EN / த switch (suppliers and the sign-in screen), the gear
 // (Dodla Admin only) and Sign out.
 import { Image } from 'expo-image';
@@ -23,7 +23,7 @@ export function AppHeader({ lang = false, gear = false, onSignOut }: { lang?: bo
       <View style={s.in}>
         <View style={s.brand}>
           <Image source={LOGO} style={s.logo} contentFit="cover" accessibilityLabel="Dodla Natural Products" />
-          <T display w={800} size={16.5} lines={1}>Dodla Green</T>
+          <T display w={800} size={16.5} lines={1}>DNP RM</T>
         </View>
         {lang ? <LangSwitch /> : null}
         {gear ? (
