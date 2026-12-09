@@ -12,7 +12,7 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://dodla.artham.app/api" }
+      "env": { "APP_VARIANT": "test", "EXPO_PUBLIC_API_URL": "https://dodla-test.artham.app/api" }
     }
   },
   "submit": {

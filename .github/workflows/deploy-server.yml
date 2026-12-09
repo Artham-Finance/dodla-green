@@ -1,0 +1,147 @@
+name: Deploy to a server
+
+# One server's deploy: upload a release built by deploy.yml, migrate, switch,
+# restart (rolling back if the API does not come up), HTTPS, smoke test.
+# deploy.yml calls this for the test server, then for production, so both run
+# exactly the same steps.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub environment (test or production); production carries the approval rule.
+        type: string
+        required: true
+      domain:
+        type: string
+        required: true
+      artifact:
+        description: Release artifact from the build job (its website is built for this domain).
+        type: string
+        required: true
+      secret_prefix:
+        description: TEST or PROD — reads <prefix>_SERVER_HOST, <prefix>_SSH_KEY, <prefix>_ADMIN_PASSWORD.
+        type: string
+        required: true
+    # The secrets are environment secrets (Settings → Environments → test /
+    # production). A caller job cannot name an environment, so they are read
+    # here, in the job that does (the caller passes `secrets: inherit`).
+
+jobs:
+  deploy:
+    name: Deploy → ${{ inputs.domain }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: https://${{ inputs.domain }}
+    env:
+      HOST: ${{ secrets[format('{0}_SERVER_HOST', inputs.secret_prefix)] }}
+      DOMAIN: ${{ inputs.domain }}
+      DEPLOY_SHA: ${{ github.sha }}
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/release
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets[format('{0}_SSH_KEY', inputs.secret_prefix)] }}
+        run: |
+          set -euo pipefail
+          [ -n "$HOST" ] || { echo "::error::no server address: set the ${{ inputs.secret_prefix }}_SERVER_HOST secret in the ${{ inputs.environment }} environment"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 15 -t ed25519 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host server\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  ConnectTimeout 20\n' "$HOST" > ~/.ssh/config
+
+      - name: Upload the release
+        run: |
+          set -euo pipefail
+          REL="/app/releases/$DEPLOY_SHA"
+          # into a fresh directory; the running release is untouched until the switch
+          ssh server "rm -rf '$REL.partial' && mkdir -p '$REL.partial'"
+          rsync -az --delete "$RUNNER_TEMP/release/" "server:$REL.partial/"
+
+      - name: Migrate, switch, restart
+        env:
+          ADMIN_PASSWORD: ${{ secrets[format('{0}_ADMIN_PASSWORD', inputs.secret_prefix)] }}
+        run: |
+          set -euo pipefail
+          # The Admin password travels on its own over stdin into a file only
+          # ubuntu can read, never on a command line or in the log. (The script
+          # below arrives on stdin too, so it cannot share that channel.)
+          printf '%s' "$ADMIN_PASSWORD" | ssh server 'umask 077 && cat > ~/.dodla-admin-pw'
+          ssh server bash -s -- "$DEPLOY_SHA" <<'EOF'
+          set -euo pipefail
+          ADMIN_PASSWORD=$(cat ~/.dodla-admin-pw); rm -f ~/.dodla-admin-pw
+          SHA=$1; REL=/app/releases/$SHA
+          sudo rm -rf "$REL" && mv "$REL.partial" "$REL"
+          # the API's code is root-owned: the service account can read it, not change it
+          sudo chown -R root:root "$REL/api" && sudo chmod -R go-w "$REL/api"
+          # run a script as the API's account with the API's settings
+          as_api() { sudo -u dodla-api bash -c 'set -a; . /etc/dodla/api.env; set +a; cd "$0"; exec "$@"' "$REL/api" "$@"; }
+          echo "→ migrations"
+          as_api node dist/migrate.js
+          echo "→ first Admin (create-only)"
+          printf '%s\n' "$ADMIN_PASSWORD" | sudo -u dodla-api bash -c 'read -r ADMIN_PASSWORD; export ADMIN_PASSWORD ADMIN_LOGIN=dodla.admin ADMIN_NAME="Dodla Admin"; set -a; . /etc/dodla/api.env; set +a; cd "$0"; exec node dist/seed-admin.js' "$REL/api"
+          PREV=$(readlink -f /app/current)
+          ln -sfn "$REL" /app/current.tmp && mv -T /app/current.tmp /app/current
+          sudo systemctl restart dodla-api
+          # wait for the API; on failure put the previous release back
+          for i in $(seq 1 20); do
+            if curl -fsS -m 3 http://127.0.0.1:4000/health >/dev/null; then echo "✓ API up"; break; fi
+            if [ "$i" = 20 ]; then
+              echo "✗ API did not start; rolling back to $PREV"
+              sudo journalctl -u dodla-api -n 60 --no-pager || true
+              ln -sfn "$PREV" /app/current.tmp && mv -T /app/current.tmp /app/current
+              sudo systemctl restart dodla-api || true
+              exit 1
+            fi
+            sleep 2
+          done
+          cd /app/releases && ls -1t | grep -vx bootstrap | tail -n +6 | xargs -r sudo rm -rf
+          echo "→ /app/current → $SHA"
+          EOF
+
+      - name: HTTPS certificate (once DNS points here)
+        run: |
+          set -euo pipefail
+          resolved=$(dig +short A "$DOMAIN" @8.8.8.8 | tail -1 || true)
+          if [ "$resolved" != "$HOST" ]; then
+            echo "::notice::$DOMAIN resolves to '${resolved:-nothing}', not $HOST — skipping HTTPS for now."
+            exit 0
+          fi
+          ssh server "sudo test -d /etc/letsencrypt/live/$DOMAIN" && { echo "✓ certificate present"; exit 0; }
+          ssh server /app/init-ssl.sh
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          check() { # url want
+            code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$1" || echo 000)
+            printf '%-50s -> %s (want %s)\n' "$1" "$code" "$2"
+            [ "$code" = "$2" ] || { echo "::error::$1 returned $code, expected $2"; exit 1; }
+          }
+          if [ "$(dig +short A "$DOMAIN" @8.8.8.8 | tail -1 || true)" = "$HOST" ]; then
+            B="https://$DOMAIN"
+            redir=$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "http://$DOMAIN/")
+            echo "http://$DOMAIN/ -> $redir"
+            [ "$redir" = "301 https://$DOMAIN/" ] || { echo "::error::HTTP is not redirecting to HTTPS"; exit 1; }
+          else
+            B="http://$HOST"
+          fi
+          check "$B/"                 200
+          check "$B/suppliers"        200   # a deep link gets the app (SPA fallback)
+          check "$B/api/health"       200
+          check "$B/api/me"           401   # signed-out callers are refused
+          check "$B/.git/config"      404
+          curl -s -m 15 -o "$RUNNER_TEMP/index.html" "$B/"
+          grep -qi '<div id="root"' "$RUNNER_TEMP/index.html" || { echo "::error::$B/ is not serving the app"; exit 1; }
+          web=$(curl -s -m 15 "$B/version.json" | python3 -c 'import json,sys;print(json.load(sys.stdin)["commit"])')
+          api=$(curl -s -m 15 "$B/api/health" | python3 -c 'import json,sys;print(json.load(sys.stdin)["commit"])')
+          echo "website commit -> $web"; echo "API commit     -> $api"
+          [ "$web" = "$DEPLOY_SHA" ] && [ "$api" = "$DEPLOY_SHA" ] || { echo "::error::serving web=$web api=$api, deployed $DEPLOY_SHA"; exit 1; }
+          echo "✅ smoke test passed — $B is serving $DEPLOY_SHA"

@@ -3,25 +3,28 @@
 # Dodla Green Infrastructure Deploy Script
 #
 # Usage:
+#   ./infrastructure/deploy.sh test
 #   ./infrastructure/deploy.sh prod
 #
 # Prerequisites:
 #   - AWS CLI configured (region ap-south-1)
-#   - Copy params/prod.example.json → params/prod.json and fill in SshPublicKey
-#     (the public half of the PROD_SSH_KEY GitHub secret)
+#   - Copy params/<target>.example.json → params/<target>.json and fill in
+#     SshPublicKey (the public half of the TEST_SSH_KEY / PROD_SSH_KEY secret)
 #
 # What it does:
+#   test — Creates/updates the dodla-test stack: the same setup on a nano box
+#          (512 MB) at dodla-test.artham.app. Every merge to main lands here first.
 #   prod — Creates/updates the dodla-prod stack: Lightsail micro (1 GB) + static
 #          IP, PostgreSQL, the API service, nginx + certbot. See docs/operations.md.
 #
 # Application deploys are NOT done here: every push to main is shipped by
-# .github/workflows/deploy.yml.
+# .github/workflows/deploy.yml (to test, then to prod after approval).
 # ─────────────────────────────────────────────────────────────────────────────
 set -e
 
 REGION="ap-south-1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TARGET="${1:-prod}"
+TARGET="${1:-}"
 
 die() { echo "❌ $*" >&2; exit 1; }
 info() { echo ""; echo "──────────────────────────────────────────"; echo "▶  $*"; echo "──────────────────────────────────────────"; }
@@ -100,9 +103,23 @@ deploy_prod() {
   echo "     deploy issues the Let's Encrypt certificate by itself."
 }
 
+deploy_test() {
+  info "Deploying Test (Lightsail nano + static IP + PostgreSQL + API + nginx + certbot)"
+
+  deploy_stack "dodla-test" "$SCRIPT_DIR/test.yml" "$SCRIPT_DIR/params/test.json"
+
+  echo ""
+  echo "Next steps:"
+  echo "  1. Set TEST_SERVER_HOST (InstanceIp output) in the GitHub environment \"test\"."
+  echo "  2. GoDaddy: A record  dodla-test → InstanceIp  (artham.app zone)."
+  echo "  3. Run the Deploy workflow. Once DNS resolves, the deploy issues the"
+  echo "     Let's Encrypt certificate by itself."
+}
+
 case "$TARGET" in
+  test) deploy_test ;;
   prod) deploy_prod ;;
-  *) echo "Usage: $0 prod"; exit 1 ;;
+  *) echo "Usage: $0 test|prod"; exit 1 ;;
 esac
 
 echo ""
