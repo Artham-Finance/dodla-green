@@ -8,6 +8,7 @@ import { ActivitySheet, type ActivityItem } from '@/components/staff/activity-sh
 import { Empty, fdY, inr, MCard, MRow, plural } from '@/components/staff/kit';
 import { Btn, ErrorBox, IconTile, Loading, PageHead, Screen, Select } from '@/components/ui';
 import type { IconName } from '@/constants/icons';
+import { C } from '@/constants/theme';
 import { useSession } from '@/ctx';
 import { api } from '@/lib/api';
 import type { SupplierSummary } from '@/lib/types';
@@ -62,7 +63,8 @@ export default function Activity() {
               left={ICON[x.type] ? <IconTile name={ICON[x.type][0]} grey={ICON[x.type][1]} /> : undefined}
               title={`${LABEL[x.type] ?? x.type}${x.farmer ? ' · ' + x.farmer : ''}`}
               sub={`${fdY(x.date)} · ${x.supplier}${x.description ? '\n' + x.description : ''}`}
-              fig={x.amount != null ? inr(x.amount) : undefined} />
+              fig={x.amount != null ? inr(x.amount) : undefined}
+              figColor={x.type === 'fund' ? C.fundIn : undefined} />
           )) : <Empty>No activity matches.</Empty>}
         </MCard>
       )}
