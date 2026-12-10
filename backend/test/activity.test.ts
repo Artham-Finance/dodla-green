@@ -16,22 +16,20 @@ async function supplier(login: string, mobile: string) {
 }
 const feed = (q = '', t = mgmt) => call(ctx, 'GET', '/activity' + q, t).then(r => ok(r));
 
-let fid = 0, invId = 0;
+let fid = 0;
 before(async () => {
   ctx = await setup();
   mgmt = await staff(ctx, 'm.mgmt', 'management');
   accts = await staff(ctx, 'c.accts', 'accounts');
   A = await supplier('godavari.tc', '9000000101');
   B = await supplier('lakshmi.agro', '9000000102');
-  // A: funds, a farmer, Pay farmer (split into a payment and an advance), a purchase, a repayment, an own expense, an invoice, a repayment to Dodla
+  // A: funds, a farmer, Pay farmer (split into a payment and an advance), a purchase, an own expense
   ok(await call(ctx, 'POST', '/funds', accts, { supplierId: A.id, kind: 'advance', amount: 200000, utr: 'UTR1', date: '2026-11-01', purpose: 'Season advance' }), 201);
   fid = ok(await call(ctx, 'POST', '/farmers', A.token, { name: 'Ramesh Reddy', mobile: '9876500001', village: 'Armoor', state: 'Telangana', city: 'Nizamabad' }), 201).id;
   ok(await call(ctx, 'POST', `/farmers/${fid}/pay`, A.token, { amount: 100000, mode: 'UPI', date: '2026-11-05', purpose: 'Seeds and planting' }), 201);
   ok(await call(ctx, 'POST', `/farmers/${fid}/purchases`, A.token, { date: '2026-11-20', lines: [{ materialId: 'fresh', qty: 4, unit: 'MT', rate: 30, value: 120000 }, { materialId: 'leaf', qty: 1, unit: 'MT', rate: 8, value: 8000 }] }), 201);
   ok(await call(ctx, 'POST', `/farmers/${fid}/pay`, A.token, { amount: 30000, mode: 'Cash', date: '2026-11-22' }), 201);
   ok(await call(ctx, 'POST', '/own-expenses', A.token, { categoryId: 'jcb', amount: 2000, mode: 'Cash', date: '2026-11-23', remarks: 'Loading' }), 201);
-  invId = ok(await call(ctx, 'POST', '/invoices', A.token, { invNo: 'GTC/101', date: '2026-11-24', lines: [{ materialId: 'fresh', qty: 4, unit: 'MT', value: 140000 }] }), 201).id;
-  ok(await call(ctx, 'POST', '/dodla-repayments', A.token, { amount: 5000, mode: 'UPI', utr: 'r1', date: '2026-11-25' }), 201);
   // B: one farmer only
   ok(await call(ctx, 'POST', '/farmers', B.token, { name: 'Padma Rani', mobile: '9876500002', village: 'Kodumudi', state: 'Tamil Nadu', city: 'Erode' }), 201);
 });
@@ -48,8 +46,8 @@ describe('activity list', () => {
     const r = await feed();
     const kinds = r.items.map((x: any) => x.kind).sort();
     // Pay ₹30,000 after a ₹1,28,000 purchase against a ₹1,00,000 advance: ₹28,000 against supply + ₹2,000 advance
-    assert.deepEqual(kinds, ['advance', 'advance', 'farmer', 'farmer', 'fund', 'invoice', 'own_expense', 'payment', 'purchase', 'supplier_repayment'].sort());
-    assert.equal(r.total, 10);
+    assert.deepEqual(kinds, ['advance', 'advance', 'farmer', 'farmer', 'fund', 'own_expense', 'payment', 'purchase'].sort());
+    assert.equal(r.total, 8);
     const dates = r.items.map((x: any) => String(x.date).slice(0, 10));
     const recDates = dates.filter((_: string, i: number) => r.items[i].kind !== 'farmer');
     assert.deepEqual(recDates, [...recDates].sort().reverse(), 'newest first');
@@ -75,10 +73,10 @@ describe('activity list', () => {
   });
 
   test('pages through with limit and offset', async () => {
-    const p1 = await feed('?limit=4'), p2 = await feed('?limit=4&offset=4'), p3 = await feed('?limit=4&offset=8'), past = await feed('?limit=4&offset=40');
-    assert.equal(p1.items.length, 4); assert.equal(p3.items.length, 2); assert.equal(past.items.length, 0); assert.equal(past.total, 10);
+    const p1 = await feed('?limit=3'), p2 = await feed('?limit=3&offset=3'), p3 = await feed('?limit=3&offset=6'), past = await feed('?limit=3&offset=40');
+    assert.equal(p1.items.length, 3); assert.equal(p3.items.length, 2); assert.equal(past.items.length, 0); assert.equal(past.total, 8);
     const ids = [...p1.items, ...p2.items, ...p3.items].map((x: any) => x.kind + x.id);
-    assert.equal(new Set(ids).size, 10);
+    assert.equal(new Set(ids).size, 8);
   });
 
   test('a new entry shows up straight away', async () => {
@@ -112,14 +110,15 @@ describe('activity details', () => {
     const d = await one('purchase');
     assert.equal(d.record.amount, 128000); assert.equal(d.lines.length, 2); assert.equal(d.lines[0].material, 'Coleus Wet Root');
   });
-  test('funds, own expense, invoice and repayment to Dodla', async () => {
+  test('funds and own expense', async () => {
     const f = await one('fund'); assert.equal(f.record.utr, 'UTR1'); assert.equal(f.record.purpose, 'Season advance'); assert.equal(f.record.kind, 'advance');
     const e = await one('own_expense'); assert.equal(e.record.category, 'JCB'); assert.equal(e.record.remarks, 'Loading');
-    const i = ok(await call(ctx, 'GET', `/activity/invoice/${invId}`, mgmt)); assert.equal(i.record.invNo, 'GTC/101'); assert.equal(i.lines.length, 1); assert.equal(i.history[0].status, 'Submitted');
-    const s = await one('supplier_repayment'); assert.equal(s.record.utr, 'R1'); assert.equal(s.record.status, 'Submitted'); assert.equal(s.history.length, 1);
   });
   test('an unknown entry is not found', async () => {
     assert.equal((await call(ctx, 'GET', '/activity/advance/999999', mgmt)).statusCode, 404);
     assert.equal((await call(ctx, 'GET', '/activity/nope/1', mgmt)).statusCode, 404);
+    // invoices and repayments to Dodla are no longer tracked
+    assert.equal((await call(ctx, 'GET', '/activity/invoice/1', mgmt)).statusCode, 404);
+    assert.equal((await call(ctx, 'GET', '/activity?type=invoice', mgmt)).statusCode, 400);
   });
 });

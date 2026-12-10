@@ -13,7 +13,7 @@ import { ROLE_LABEL } from '@/lib/types';
 
 const LINKS: [Href, IconName, string, string][] = [
   ['/account/users', 'users', 'Users', 'Dodla staff accounts, roles and passwords'],
-  ['/account/masters', 'ledger', 'Masters', 'Raw materials, expense categories, Dodla bank accounts'],
+  ['/account/masters', 'ledger', 'Masters', 'Materials, expense categories, Dodla bank accounts'],
 ];
 
 export default function Settings() {

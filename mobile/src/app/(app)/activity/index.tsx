@@ -15,7 +15,6 @@ import { useLoad } from '@/lib/use-load';
 const TYPES = [
   ['', 'All transactions'], ['farmer', 'Farmer added'], ['pay', 'Payment to farmer'], ['purchase', 'Purchase from farmer'],
   ['fund', 'Funds received from Dodla'], ['own_expense', 'Own expenses'], ['farmer_repayment', 'Repayment by farmer'],
-  ['supplier_repayment', 'Repayment to Dodla'], ['invoice', 'Invoice to Dodla'],
 ] as const;
 type TypeKey = (typeof TYPES)[number][0];
 const LABEL: Record<string, string> = Object.fromEntries(TYPES.filter(([k]) => k));
@@ -61,7 +60,7 @@ export default function Activity() {
       )}
       <ErrorBox>{err}</ErrorBox>
       {first.data && list.length < total ? <Btn kind="ghost" label={`Show more · ${total - list.length} not shown`} busy={busy} onPress={loadMore} /> : null}
-      <ActivitySheet item={open} onClose={() => setOpen(null)} onDone={first.reload} />
+      <ActivitySheet item={open} onClose={() => setOpen(null)} />
     </Screen>
   );
 }

@@ -1,4 +1,4 @@
-# Dodla Green: hand-off note
+# DNP RM (formerly Dodla Green): hand-off note
 
 Updated 26 Nov 2026 (navigation simplified).
 
@@ -131,7 +131,7 @@ node src/keys.js check
    - Fund actions (Send funds, Pay owed, Add an adjustment) are in each supplier's drawer, and "Send funds to a supplier" is on the Overview.
    - The Overview boxes that linked to the tab now open Master suppliers.
    - (Superseded 26 Nov: `mFunds()` is now the Funds position tab.)
-5. Procurement: removed the "Expected vs supplied" chart, the "By raw material" table and "Top farmers by supply".
+5. Procurement: removed the "Expected vs supplied" chart, the "By material" table and "Top farmers by supply".
    - The Overview still has its own "Turmeric to Dodla: expected vs supplied" chart.
 
 ## Navigation simplification (26 Nov 2026)
@@ -539,7 +539,7 @@ node src/keys.js check
 
 ## Coleus lists, Tamil + English, mobile-keyed farmers, own expenses back (1 Dec 2026, client request)
 
-- **Raw materials (default):** Coleus Wet Root, Coleus Wet Stem, Coleus Dry Root, Coleus Dry Stem (`MATS0` in a_core.js).
+- **Materials (default):** Coleus Wet Root, Coleus Wet Stem, Coleus Dry Root, Coleus Dry Stem (`MATS0` in a_core.js).
   - Old ids `fresh` / `leaf` / `dried` were kept for the first three, so past records point to a Coleus name; `drystem` is new.
 - **Supplier expense categories (default):** JCB, Lorry, Labour charges, Transportation, Other miscellaneous (`SCATS0`).
   - Old records in `load` / `handle` move to Labour charges; `ops` moves to Other miscellaneous.
@@ -638,3 +638,11 @@ node src/keys.js check
   - passwords are stored in plain text in `localStorage`
   - there is no server, so nothing is shared between devices
   - OCR runs in the browser
+
+## DNP RM: name, "Material", and no invoices to Dodla (10 Dec 2026, client)
+
+- **Name:** the app is **DNP RM** everywhere users see it (app name, sign-in, header, browser title, privacy page, permission prompts; the test build is "DNP RM (Test)"). The app IDs (`app.artham.dodlagreen`), web addresses and server names are unchanged, so installed phones keep updating.
+- **"Material", not "Turmeric":** every visible "Turmeric" / "Raw Material" now reads **Material** (sign-in line: "Material procurement through master suppliers"). Tamil uses பொருள் (and the prototype's Hindi सामग्री, Telugu సరుకు). OCR still recognises "turmeric" on scanned bills.
+- **What Dodla tracks:** funds sent to master suppliers, what suppliers pay farmers, what farmers repay, and what suppliers buy from farmers. Own expenses stay.
+- **Removed:** Invoice to Dodla, Repay Dodla, the account-with-Dodla / settlement balance, settlement payments and adjustments. Their write routes answer 410; tables and older records stay in the database. Recent activity no longer lists invoices or repayments to Dodla.
+- **Built from the 9 Dec commit** on `feat/dnp-rm-drop-invoices` (never pushed), with "Raw Material" changed to "Material" and Recent activity updated.

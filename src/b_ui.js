@@ -69,12 +69,12 @@ function sampleDoc(kind) {
     line('e-Way Bill', 52, 36, true); line('E-Way Bill No: 3418 2296 0571', 100); line('Generated Date: ' + dmy(TODAY) + ' 07:42 AM', 140); line('Document No: FB-412', 180);
     line('From (Consignor): ' + f.name.replace(/\./g, '') + ', ' + f.village, 230); line('GSTIN of Supplier: URP', 268);
     line('To (Consignee): ' + sp.name, 310); line('GSTIN of Recipient: ' + (sp.gstin || 'URP'), 348);
-    line('HSN: 0910   Raw Material', 395); line('Quantity: ' + kg.toLocaleString('en-IN') + ' KGS', 440, 28, true);
+    line('HSN: 0910   Material', 395); line('Quantity: ' + kg.toLocaleString('en-IN') + ' KGS', 440, 28, true);
     line('Taxable Value: ' + v, 485); line('Total Invoice Value: ' + v, 528, 28, true); line('Vehicle No: TN 39 BX 4471', 580, 28, true);
   } else if (kind === 'inv') {
     line('TAX INVOICE', 50, 34, true); line(sp.name, 92, 28, true); line('GSTIN: ' + (sp.gstin || '33ABCPM4821K1Z5'), 128, 22);
     line('Invoice No: SMT/26-27/141     Invoice Date: ' + dmy(TODAY), 175); line('Bill To: Dodla Natural Products Pvt Ltd', 215);
-    line('Raw Material (dried)   HSN 0910', 262); line('Quantity: 8,200 KGS    Rate: 142.00', 302);
+    line('Material (dried)   HSN 0910', 262); line('Quantity: 8,200 KGS    Rate: 142.00', 302);
     line('Taxable Value: 11,64,400.00', 352); line('CGST 2.5%: 29,110.00', 392); line('SGST 2.5%: 29,110.00', 432);
     x.fillRect(40, 452, 820, 3); line('Total Invoice Value: 12,22,620.00', 500, 30, true); line('E-Way Bill No: 2219 4407 6183', 550); line('Vehicle No: TN 39 CK 2207', 595);
   } else if (kind === 'fbill') { line('SRI VINAYAGA FERTILISERS', 60, 36, true); line('Avinashi Road, Tiruppur - 641654', 100, 22); line('Bill No: 4471      Date: ' + dmy(TODAY), 150); line('Urea 45 kg x 4 bags            1,080.00', 220); line('DAP 50 kg x 2 bags             2,700.00', 265); line('Neem cake 25 kg                  720.00', 310); x.fillRect(40, 340, 820, 3); line('TOTAL Rs 4,500.00', 400, 34, true); }
@@ -175,7 +175,7 @@ function renderLogin() {
   $('#app').innerHTML = `<div class="fapp" lang="${S.lang}"><div class="fscreen">${loginBody()}</div></div>`;
 }
 function loginBody() {
-  const head = `<div class="lhero"><div class="heroart">${sprig(false)}<img src="${$('.logo').src}" alt="Dodla Natural Products" class="lhlogo">${sprig(false, 'flip')}</div><h1>DNP RM</h1><p class="muted" style="margin:0">${t('Raw Material procurement through master suppliers')}</p></div>`;
+  const head = `<div class="lhero"><div class="heroart">${sprig(false)}<img src="${$('.logo').src}" alt="Dodla Natural Products" class="lhlogo">${sprig(false, 'flip')}</div><h1>DNP RM</h1><p class="muted" style="margin:0">${t('Material procurement through master suppliers')}</p></div>`;
   const tabs = `<div class="portal" role="group" aria-label="Sign in as"><button data-act="ltab" data-t="sup" aria-pressed="${LG.tab === 'sup'}">${t('Master supplier')}</button><button data-act="ltab" data-t="staff" aria-pressed="${LG.tab === 'staff'}">${t('Dodla staff')}</button></div>`;
   if (LG.tab === 'staff') {
     return head + tabs + expiredNote() + `<form id="lStaff" class="fcard" novalidate>

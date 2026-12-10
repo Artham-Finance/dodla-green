@@ -44,7 +44,7 @@ export default function SignIn() {
       <AppHeader lang={!staff} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={[s.body, { paddingBottom: 32 + insets.bottom }]} keyboardShouldPersistTaps="handled">
-          <LoginHero title="DNP RM" sub={tr('Raw Material procurement through master suppliers')} />
+          <LoginHero title="DNP RM" sub={tr('Material procurement through master suppliers')} />
           <Seg options={[{ value: 'supplier', label: tr('Master supplier') }, { value: 'staff', label: tr('Dodla staff') }] as const} value={kind}
             onChange={k => { setKind(k); setError(''); }} />
           <Card style={{ gap: 14 }}>

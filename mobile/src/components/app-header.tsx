@@ -57,7 +57,7 @@ function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => 
   return (
     <Sheet visible={visible} onClose={onClose} title="Settings" sub="Admin only">
       {item('users', 'Users', 'Dodla staff accounts, roles and passwords', '/account/users')}
-      {item('ledger', 'Masters', 'Raw materials, expense categories, Dodla bank accounts', '/account/masters')}
+      {item('ledger', 'Masters', 'Materials, expense categories, Dodla bank accounts', '/account/masters')}
     </Sheet>
   );
 }

@@ -1,20 +1,18 @@
 // Recent activity: the full details of one entry a master supplier recorded
-// (GET /activity/:kind/:id). Invoices, funds and repayments to Dodla open the
-// sheets the staff app already has, so their actions (accept, approve) stay
-// in one place; the other entries are shown here.
+// (GET /activity/:kind/:id). Funds sent open the staff app's own fund sheet;
+// the other entries are shown here.
 import { router } from 'expo-router';
 
 import { Attachments } from '@/components/doc-thumb';
-import { FundSheet, RepaymentSheet } from '@/components/staff/money-sheets';
-import { InvoiceSheet } from '@/components/staff/invoice-sheet';
+import { FundSheet } from '@/components/staff/money-sheets';
 import { DwSheet } from '@/components/staff/sheet';
-import { fd, fdt, inr, KVGrid, Pill, qty, Timeline } from '@/components/staff/kit';
+import { fd, fdt, inr, KVGrid, Pill, qty } from '@/components/staff/kit';
 import { EditLog, LineTable } from '@/components/sup/sheets';
 import { Btn, ErrorBox, Loading } from '@/components/ui';
 import type { Edit, Line } from '@/lib/books';
 import { useLoad } from '@/lib/use-load';
 
-export type ActivityKind = 'farmer' | 'advance' | 'payment' | 'purchase' | 'fund' | 'own_expense' | 'farmer_repayment' | 'supplier_repayment' | 'invoice';
+export type ActivityKind = 'farmer' | 'advance' | 'payment' | 'purchase' | 'fund' | 'own_expense' | 'farmer_repayment';
 export interface ActivityItem {
   type: string; kind: ActivityKind; id: number; supplierId: number; supplier: string; supplierCode: string;
   farmerId: number | null; farmer: string | null; farmerCode: string | null; date: string; at: string; amount: number | null; description: string;
@@ -24,26 +22,21 @@ interface Detail {
   supplier: { id: number; code: string; name: string; tradeName: string | null; contact: string | null; mobile: string };
   farmer: null | { id: number; code: string; name: string; mobile: string; village: string; city: string; state: string; active: boolean; by: string; joinedAt: string; bank: { name: string | null; acctLast4: string | null; ifsc: string | null; holder: string | null } };
   record: Record<string, any>;
-  lines?: Line[]; edits?: Edit[]; history?: { status: string; by: string; at: string; note?: string | null }[];
+  lines?: Line[]; edits?: Edit[];
 }
 
 const mob = (m: string) => (m && m.length === 10 ? `${m.slice(0, 5)} ${m.slice(5)}` : m);
 
-export function ActivitySheet({ item, onClose, onDone }: { item: ActivityItem | null; onClose: () => void; onDone?: () => void }) {
+export function ActivitySheet({ item, onClose }: { item: ActivityItem | null; onClose: () => void }) {
   if (!item) return null;
-  if (item.kind === 'invoice') return <InvoiceSheet id={item.id} onClose={onClose} onDone={onDone} />;
-  return <Open key={item.kind + item.id} item={item} onClose={onClose} onDone={onDone} />;
+  return <Open key={item.kind + item.id} item={item} onClose={onClose} />;
 }
 
-function Open({ item, onClose, onDone }: { item: ActivityItem; onClose: () => void; onDone?: () => void }) {
+function Open({ item, onClose }: { item: ActivityItem; onClose: () => void }) {
   const { data: d, error } = useLoad<Detail>(`/activity/${item.kind}/${item.id}`);
   if (d && item.kind === 'fund') {
     const r = d.record;
     return <FundSheet f={{ id: r.id, kind: r.kind, date: r.date, amount: r.amount, utr: r.utr, bankAccount: r.bankAccount, purpose: r.purpose, remarks: r.remarks, by: r.by } as never} supplier={d.supplier.name} onClose={onClose} />;
-  }
-  if (d && item.kind === 'supplier_repayment') {
-    const r = d.record;
-    return <RepaymentSheet rep={{ id: r.id, supplierId: d.supplier.id, supplier: d.supplier.name, date: r.date, amount: r.amount, mode: r.mode, utr: r.utr, status: r.status, note: r.note, by: r.by, at: r.at }} onClose={onClose} onDone={onDone} />;
   }
   const title = TITLE[item.kind](item);
   return (
@@ -62,8 +55,6 @@ const TITLE: Record<ActivityKind, (i: ActivityItem) => string> = {
   fund: i => `Funds sent · ${inr(i.amount ?? 0)}`,
   own_expense: i => `Own expense · ${inr(i.amount ?? 0)}`,
   farmer_repayment: i => `Repayment by farmer · ${inr(i.amount ?? 0)}`,
-  supplier_repayment: i => `Repayment to Dodla · ${inr(i.amount ?? 0)}`,
-  invoice: i => 'Invoice',
 };
 
 function Body({ d, onClose }: { d: Detail; onClose: () => void }) {
@@ -136,5 +127,5 @@ function Body({ d, onClose }: { d: Detail; onClose: () => void }) {
       </>
     );
   }
-  return d.history?.length ? <Timeline items={d.history} /> : null;
+  return null;
 }

@@ -1,4 +1,4 @@
-# Dodla Green — mobile app (Expo)
+# DNP RM — mobile app (Expo)
 
 One app for both sign-in types: **master suppliers** and **Dodla staff**. It talks to the API in `../backend`.
 

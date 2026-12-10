@@ -676,7 +676,7 @@ const inrC = n => { const a = Math.abs(n), s = n < 0 ? '−' : ''; if (a >= 1e7)
 const toKg = (q, u) => u === 'MT' ? q * 1000 : u === 'quintal' ? q * 100 : q;
 const mt = kg => (kg / 1000).toLocaleString('en-IN', { maximumFractionDigits: kg >= 1e5 ? 0 : 1 }) + ' MT';
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
-const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / DAY);
+const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / DAY);
 /* ---------------- master data ---------------- */
 const ROLES = { admin: 'Admin', management: 'Management', accounts: 'Accounts' };
 const PAYMODES = ['Bank transfer', 'UPI', 'Cheque', 'Cash'];
@@ -717,7 +717,7 @@ const IC = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/>'
 };
-const ico = (k, s = 20, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+const ico = (k, s = 20, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 Object.assign(IC, {
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.6.2 4.4 2 4.9 5.4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -971,7 +971,7 @@ function sampleImg(title, line, amt) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="420" viewBox="0 0 320 420"><rect width="320" height="420" fill="#FBFBF8"/><rect x="16" y="16" width="288" height="388" fill="none" stroke="#D3D9E0" stroke-width="2" stroke-dasharray="6 5"/><text x="28" y="62" font-family="monospace" font-size="19" font-weight="700" fill="#2C5A36">${esc(title)}</text><text x="28" y="90" font-family="monospace" font-size="12" fill="#5B6675">${esc(line)}</text>${rows}<rect x="28" y="320" width="264" height="1.5" fill="#2C5A36"/><text x="292" y="362" text-anchor="end" font-family="monospace" font-size="22" font-weight="700" fill="#141C26">${esc(amt)}</text><text x="28" y="392" font-family="monospace" font-size="11" fill="#98A3B3">SAMPLE IMAGE</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
-const imgSrc = (p, title, line, amt) => p === 'sample' ? sampleImg(title, line, amt) : p;
+const imgSrc = (p, title, line, amt) => p === 'sample' ? sampleImg(title, line, amt) : p;
 
 
 /* ---------------- photos: each form slot keeps its own picture ---------------- */
@@ -986,7 +986,7 @@ function shrinkImage(file, cb) {
   const rd = new FileReader();
   rd.onload = () => { const img = new Image(); img.onload = () => { const sc = Math.min(1, 1400 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); cb(cv.toDataURL('image/jpeg', .7)); }; img.src = rd.result; };
   rd.readAsDataURL(file);
-}
+}
 document.addEventListener('change', ev => {
   const inp = ev.target.closest && ev.target.closest('[data-photoin]'); if (!inp) return;
   const file = inp.files && inp.files[0]; if (!file) return;
@@ -1042,7 +1042,7 @@ async function ocrText(src, prog) {
   const input = await prepForOcr(src).catch(() => src);
   const r = await Tesseract.recognize(input, 'eng', { logger: m => { if (m.status === 'recognizing text') prog(Math.round(m.progress * 100)); } });
   return (r && r.data && r.data.text) || '';
-}
+}
 // Bill total in words: "Rupees One Thousand Twelve Only" / "INR One Thousand Seven Hundred Seventy Only" → number
 // (Indian numbering: hundred, thousand, lakh, crore). The "Tax Amount (in words)" line on GST invoices is skipped.
 function wordsToNum(flat) {
@@ -1088,7 +1088,7 @@ function findAmount(text) {
   const others = all.filter(v => v !== best).sort((a, b) => b - a);
   if (stripped != null && others.length && best > 5 * others[0] && stripped >= others[0]) return Math.round(stripped);
   return Math.round(best);
-}
+}
 function sampleDoc(kind) {
   const c = document.createElement('canvas'); c.width = 900; c.height = 640; const x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 640); x.fillStyle = '#111';
@@ -1108,12 +1108,12 @@ function sampleDoc(kind) {
     line('e-Way Bill', 52, 36, true); line('E-Way Bill No: 3418 2296 0571', 100); line('Generated Date: ' + dmy(TODAY) + ' 07:42 AM', 140); line('Document No: FB-412', 180);
     line('From (Consignor): ' + f.name.replace(/\./g, '') + ', ' + f.village, 230); line('GSTIN of Supplier: URP', 268);
     line('To (Consignee): ' + sp.name, 310); line('GSTIN of Recipient: ' + (sp.gstin || 'URP'), 348);
-    line('HSN: 0910   Raw Material', 395); line('Quantity: ' + kg.toLocaleString('en-IN') + ' KGS', 440, 28, true);
+    line('HSN: 0910   Material', 395); line('Quantity: ' + kg.toLocaleString('en-IN') + ' KGS', 440, 28, true);
     line('Taxable Value: ' + v, 485); line('Total Invoice Value: ' + v, 528, 28, true); line('Vehicle No: TN 39 BX 4471', 580, 28, true);
   } else if (kind === 'inv') {
     line('TAX INVOICE', 50, 34, true); line(sp.name, 92, 28, true); line('GSTIN: ' + (sp.gstin || '33ABCPM4821K1Z5'), 128, 22);
     line('Invoice No: SMT/26-27/141     Invoice Date: ' + dmy(TODAY), 175); line('Bill To: Dodla Natural Products Pvt Ltd', 215);
-    line('Raw Material (dried)   HSN 0910', 262); line('Quantity: 8,200 KGS    Rate: 142.00', 302);
+    line('Material (dried)   HSN 0910', 262); line('Quantity: 8,200 KGS    Rate: 142.00', 302);
     line('Taxable Value: 11,64,400.00', 352); line('CGST 2.5%: 29,110.00', 392); line('SGST 2.5%: 29,110.00', 432);
     x.fillRect(40, 452, 820, 3); line('Total Invoice Value: 12,22,620.00', 500, 30, true); line('E-Way Bill No: 2219 4407 6183', 550); line('Vehicle No: TN 39 CK 2207', 595);
   } else if (kind === 'fbill') { line('SRI VINAYAGA FERTILISERS', 60, 36, true); line('Avinashi Road, Tiruppur - 641654', 100, 22); line('Bill No: 4471      Date: ' + dmy(TODAY), 150); line('Urea 45 kg x 4 bags            1,080.00', 220); line('DAP 50 kg x 2 bags             2,700.00', 265); line('Neem cake 25 kg                  720.00', 310); x.fillRect(40, 340, 820, 3); line('TOTAL Rs 4,500.00', 400, 34, true); }
@@ -1214,7 +1214,7 @@ function renderLogin() {
   $('#app').innerHTML = `<div class="fapp" lang="${S.lang}"><div class="fscreen">${loginBody()}</div></div>`;
 }
 function loginBody() {
-  const head = `<div class="lhero"><div class="heroart">${sprig(false)}<img src="${$('.logo').src}" alt="Dodla Natural Products" class="lhlogo">${sprig(false, 'flip')}</div><h1>DNP RM</h1><p class="muted" style="margin:0">${t('Raw Material procurement through master suppliers')}</p></div>`;
+  const head = `<div class="lhero"><div class="heroart">${sprig(false)}<img src="${$('.logo').src}" alt="Dodla Natural Products" class="lhlogo">${sprig(false, 'flip')}</div><h1>DNP RM</h1><p class="muted" style="margin:0">${t('Material procurement through master suppliers')}</p></div>`;
   const tabs = `<div class="portal" role="group" aria-label="Sign in as"><button data-act="ltab" data-t="sup" aria-pressed="${LG.tab === 'sup'}">${t('Master supplier')}</button><button data-act="ltab" data-t="staff" aria-pressed="${LG.tab === 'staff'}">${t('Dodla staff')}</button></div>`;
   if (LG.tab === 'staff') {
     return head + tabs + expiredNote() + `<form id="lStaff" class="fcard" novalidate>
@@ -1477,7 +1477,7 @@ const TR = {
 'Available': ['उपलब्ध', 'கையிருப்பு', 'అందుబాటులో', 'ലഭ്യം'],
 'Available fund balance': ['उपलब्ध फंड बैलेंस', 'கையிருப்பு நிதி இருப்பு', 'అందుబాటులో ఉన్న నిధి బ్యాలెన్స్', 'ലഭ്യമായ ഫണ്ട് ബാലൻസ്'],
 'Back': ['वापस', 'பின்செல்', 'వెనుకకు', 'തിരികെ'],
-'Balance for Raw Material supplied': ['सप्लाई किए गए कच्चे माल का बाकी भुगतान', 'வழங்கிய மூலப்பொருளுக்கான மீதித் தொகை', 'సరఫరా చేసిన ముడి సరుకుకు మిగిలిన మొత్తం', 'നൽകിയ അസംസ്കൃത വസ്തുവിന്റെ ബാക്കി തുക'],
+'Balance for Material supplied': ['सप्लाई किए गए सामग्री का बाकी भुगतान', 'வழங்கிய பொருளுக்கான மீதித் தொகை', 'సరఫరా చేసిన సరుకుకు మిగిలిన మొత్తం', 'നൽകിയ അസംസ്കൃത വസ്തുവിന്റെ ബാക്കി തുക'],
 'Bank': ['बैंक', 'வங்கி', 'బ్యాంక్', 'ബാങ്ക്'],
 'Bank account': ['बैंक खाता', 'வங்கிக் கணக்கு', 'బ్యాంక్ ఖాతా', 'ബാങ്ക് അക്കൗണ്ട്'],
 'Bank name': ['बैंक का नाम', 'வங்கியின் பெயர்', 'బ్యాంక్ పేరు', 'ബാങ്കിന്റെ പേര്'],
@@ -1505,7 +1505,7 @@ const TR = {
 'Could not read the document clearly. Please type the details.': ['दस्तावेज़ साफ़ नहीं पढ़ा जा सका। कृपया विवरण खुद लिखें।', 'ஆவணத்தைத் தெளிவாகப் படிக்க முடியவில்லை. விவரங்களைத் தட்டச்சு செய்யவும்.', 'పత్రాన్ని స్పష్టంగా చదవలేకపోయాం. దయచేసి వివరాలు టైప్ చేయండి.', 'രേഖ വ്യക്തമായി വായിക്കാനായില്ല. വിവരങ്ങൾ ടൈപ്പ് ചെയ്യുക.'],
 'Credit adjustment': ['क्रेडिट समायोजन', 'வரவு சரிசெய்தல்', 'క్రెడిట్ సర్దుబాటు', 'ക്രെഡിറ്റ് ക്രമീകരണം'],
 'Crop': ['फसल', 'பயிர்', 'పంట', 'വിള'],
-'Crop / raw material': ['फसल / कच्चा माल', 'பயிர் / மூலப்பொருள்', 'పంట / ముడి సరుకు', 'വിള / അസംസ്കൃത വസ്തു'],
+'Crop / material': ['फसल / सामग्री', 'பயிர் / பொருள்', 'పంట / సరుకు', 'വിള / അസംസ്കൃത വസ്തു'],
 'Date': ['तारीख', 'தேதி', 'తేదీ', 'തീയതി'],
 'Date of birth': ['जन्म तिथि', 'பிறந்த தேதி', 'పుట్టిన తేదీ', 'ജനനത്തീയതി'],
 'Debit adjustment': ['डेबिट समायोजन', 'பற்று சரிசெய்தல்', 'డెబిట్ సర్దుబాటు', 'ഡെബിറ്റ് ക്രമീകരണം'],
@@ -1526,7 +1526,7 @@ const TR = {
 'Dodla reviews GSTIN, PAN, bank and KYC': ['Dodla GSTIN, PAN, बैंक और KYC जांचता है', 'Dodla GSTIN, PAN, வங்கி, KYC சரிபார்க்கும்', 'Dodla GSTIN, PAN, బ్యాంక్, KYC తనిఖీ చేస్తుంది', 'Dodla GSTIN, PAN, ബാങ്ക്, KYC പരിശോധിക്കും'],
 'Dodla says:': ['Dodla का कहना:', 'Dodla கூறுவது:', 'Dodla చెప్పింది:', 'Dodla പറയുന്നു:'],
 'Dodla staff': ['Dodla स्टाफ़', 'Dodla ஊழியர்', 'Dodla సిబ్బంది', 'Dodla ജീവനക്കാർ'],
-'Raw Material (dried)': ['कच्चा माल (सूखा)', 'மூலப்பொருள் (காய்ந்தது)', 'ముడి సరుకు (ఎండినది)', 'അസംസ്കൃത വസ്തു (ഉണങ്ങിയത്)'],
+'Material (dried)': ['सामग्री (सूखा)', 'பொருள் (காய்ந்தது)', 'సరుకు (ఎండినది)', 'അസംസ്കൃത വസ്തു (ഉണങ്ങിയത്)'],
 'E-way bill and document details': ['ई-वे बिल और दस्तावेज़ विवरण', 'இ-வே பில் மற்றும் ஆவண விவரங்கள்', 'ఇ-వే బిల్లు, పత్రం వివరాలు', 'ഇ-വേ ബില്ലും രേഖ വിവരങ്ങളും'],
 'E-way bill no.': ['ई-वे बिल नंबर', 'இ-வே பில் எண்', 'ఇ-వే బిల్లు నంబర్', 'ഇ-വേ ബിൽ നമ്പർ'],
 'Enter a 10-digit mobile number.': ['10 अंकों का मोबाइल नंबर डालें।', '10 இலக்க மொபைல் எண்ணை உள்ளிடவும்.', '10 అంకెల మొబైల్ నంబర్ నమోదు చేయండి.', '10 അക്ക മൊബൈൽ നമ്പർ നൽകുക.'],
@@ -1575,9 +1575,9 @@ const TR = {
 'Fertilizer expenses': ['खाद खर्च', 'உரச் செலவு', 'ఎరువుల ఖర్చు', 'വളം ചെലവ്'],
 'Filled from the document. Check every field before saving.': ['दस्तावेज़ से भरा गया। सेव करने से पहले हर जानकारी जांचें।', 'ஆவணத்திலிருந்து நிரப்பப்பட்டது. சேமிக்கும் முன் ஒவ்வொரு விவரத்தையும் சரிபார்க்கவும்.', 'పత్రం నుండి నింపబడింది. సేవ్ చేసే ముందు ప్రతి వివరం సరిచూడండి.', 'രേഖയിൽ നിന്ന് പൂരിപ്പിച്ചു. സേവ് ചെയ്യുന്നതിന് മുമ്പ് ഓരോ വിവരവും പരിശോധിക്കുക.'],
 'First page. Bank, account and IFSC fill in.': ['पहला पन्ना। बैंक, खाता और IFSC अपने आप भरेंगे।', 'முதல் பக்கம். வங்கி, கணக்கு, IFSC தானாக நிரம்பும்.', 'మొదటి పేజీ. బ్యాంక్, ఖాతా, IFSC దానంతట అవే నిండుతాయి.', 'ആദ്യ പേജ്. ബാങ്ക്, അക്കൗണ്ട്, IFSC സ്വയം പൂരിപ്പിക്കും.'],
-'For Raw Material supplied above the farmer’s advance.': ['किसान के अग्रिम से ज़्यादा सप्लाई किए गए कच्चे माल के लिए।', 'விவசாயியின் முன்பணத்தை விட அதிகமாக வழங்கிய மூலப்பொருளுக்கு.', 'రైతు అడ్వాన్స్ కంటే ఎక్కువ సరఫరా చేసిన ముడి సరుకుకు.', 'കർഷകന്റെ അഡ്വാൻസിനേക്കാൾ കൂടുതൽ നൽകിയ അസംസ്കൃത വസ്തുവിന്.'],
-'For Raw Material you sent to Dodla. Scan the invoice or e-way bill, check the details, then submit.': ['Dodla को भेजे गए कच्चे माल के लिए। इनवॉइस या ई-वे बिल स्कैन करें, विवरण जांचें, फिर भेजें।', 'Dodla-க்கு அனுப்பிய மூலப்பொருளுக்கு. இன்வாய்ஸ் அல்லது இ-வே பில்லை ஸ்கேன் செய்து, சரிபார்த்து, சமர்ப்பிக்கவும்.', 'Dodlaకు పంపిన ముడి సరుకుకు. ఇన్‌వాయిస్ లేదా ఇ-వే బిల్లు స్కాన్ చేసి, సరిచూసి, సమర్పించండి.', 'Dodla-ക്ക് അയച്ച അസംസ്കൃത വസ്തുവിന്. ഇൻവോയ്സ് അല്ലെങ്കിൽ ഇ-വേ ബിൽ സ്കാൻ ചെയ്ത്, പരിശോധിച്ച്, സമർപ്പിക്കുക.'],
-'Raw Material (fresh)': ['कच्चा माल (ताज़ा)', 'மூலப்பொருள் (பச்சை)', 'ముడి సరుకు (పచ్చి)', 'അസംസ്കൃത വസ്തു (പച്ച)'],
+'For Material supplied above the farmer’s advance.': ['किसान के अग्रिम से ज़्यादा सप्लाई किए गए सामग्री के लिए।', 'விவசாயியின் முன்பணத்தை விட அதிகமாக வழங்கிய பொருளுக்கு.', 'రైతు అడ్వాన్స్ కంటే ఎక్కువ సరఫరా చేసిన సరుకుకు.', 'കർഷകന്റെ അഡ്വാൻസിനേക്കാൾ കൂടുതൽ നൽകിയ അസംസ്കൃത വസ്തുവിന്.'],
+'For Material you sent to Dodla. Scan the invoice or e-way bill, check the details, then submit.': ['Dodla को भेजे गए सामग्री के लिए। इनवॉइस या ई-वे बिल स्कैन करें, विवरण जांचें, फिर भेजें।', 'Dodla-க்கு அனுப்பிய பொருளுக்கு. இன்வாய்ஸ் அல்லது இ-வே பில்லை ஸ்கேன் செய்து, சரிபார்த்து, சமர்ப்பிக்கவும்.', 'Dodlaకు పంపిన సరుకుకు. ఇన్‌వాయిస్ లేదా ఇ-వే బిల్లు స్కాన్ చేసి, సరిచూసి, సమర్పించండి.', 'Dodla-ക്ക് അയച്ച അസംസ്കൃത വസ്തുവിന്. ഇൻവോയ്സ് അല്ലെങ്കിൽ ഇ-വേ ബിൽ സ്കാൻ ചെയ്ത്, പരിശോധിച്ച്, സമർപ്പിക്കുക.'],
+'Material (fresh)': ['सामग्री (ताज़ा)', 'பொருள் (பச்சை)', 'సరుకు (పచ్చి)', 'അസംസ്കൃത വസ്തു (പച്ച)'],
 'From Dodla': ['Dodla से', 'Dodla-விடமிருந்து', 'Dodla నుండి', 'Dodla-യിൽ നിന്ന്'],
 'From farmers': ['किसानों से', 'விவசாயிகளிடமிருந்து', 'రైతుల నుండి', 'കർഷകരിൽ നിന്ന്'],
 'Front side. Name and Aadhaar number fill in.': ['सामने की तरफ़। नाम और आधार नंबर अपने आप भरेंगे।', 'முன்பக்கம். பெயர், ஆதார் எண் தானாக நிரம்பும்.', 'ముందు వైపు. పేరు, ఆధార్ నంబర్ దానంతట అవే నిండుతాయి.', 'മുൻവശം. പേരും ആധാർ നമ്പറും സ്വയം പൂരിപ്പിക്കും.'],
@@ -1689,7 +1689,6 @@ const TR = {
 'Purpose': ['उद्देश्य', 'நோக்கம்', 'ఉద్దేశం', 'ഉദ്ദേശ്യം'],
 'Quantity': ['मात्रा', 'அளவு', 'పరిమాణం', 'അളവ്'],
 'Rate per unit': ['प्रति इकाई दर', 'ஒரு அலகுக்கான விலை', 'యూనిట్ ధర', 'യൂണിറ്റ് നിരക്ക്'],
-'Raw material': ['कच्चा माल', 'மூலப்பொருள்', 'ముడి సరుకు', 'അസംസ്കൃത വസ്തു'],
 'Reactivate': ['फिर से सक्रिय करें', 'மீண்டும் செயல்படுத்து', 'మళ్లీ యాక్టివ్ చేయండి', 'വീണ്ടും സജീവമാക്കുക'],
 'Reactivated': ['फिर से सक्रिय', 'மீண்டும் செயல்படுத்தப்பட்டது', 'మళ్లీ యాక్టివ్', 'വീണ്ടും സജീവമാക്കി'],
 'Reading the document…': ['दस्तावेज़ पढ़ा जा रहा है…', 'ஆவணம் படிக்கப்படுகிறது…', 'పత్రం చదువుతోంది…', 'രേഖ വായിക്കുന്നു…'],
@@ -1699,7 +1698,7 @@ const TR = {
 'Received from Dodla': ['Dodla से मिला', 'Dodla-விடமிருந்து பெற்றது', 'Dodla నుండి అందింది', 'Dodla-യിൽ നിന്ന് ലഭിച്ചത്'],
 'Recipient / consignee': ['प्राप्तकर्ता', 'பெறுநர்', 'స్వీకర్త', 'സ്വീകർത്താവ്'],
 'Record purchase': ['खरीद दर्ज करें', 'கொள்முதலைப் பதிவு செய்', 'కొనుగోలు నమోదు', 'വാങ്ങൽ രേഖപ്പെടുത്തുക'],
-'Record Raw Material bought': ['खरीदा गया कच्चा माल दर्ज करें', 'வாங்கிய மூலப்பொருளைப் பதிவு செய்', 'కొన్న ముడి సరుకు నమోదు చేయండి', 'വാങ്ങിയ അസംസ്കൃത വസ്തു രേഖപ്പെടുത്തുക'],
+'Record Material bought': ['खरीदा गया सामग्री दर्ज करें', 'வாங்கிய பொருளைப் பதிவு செய்', 'కొన్న సరుకు నమోదు చేయండి', 'വാങ്ങിയ അസംസ്കൃത വസ്തു രേഖപ്പെടുത്തുക'],
 'Record what the farmer spent from the advance. Dodla verifies it.': ['किसान ने अग्रिम से जो खर्च किया उसे दर्ज करें। Dodla इसे जांचता है।', 'முன்பணத்திலிருந்து விவசாயி செலவிட்டதைப் பதிவு செய்யுங்கள். Dodla அதைச் சரிபார்க்கும்.', 'అడ్వాన్స్ నుండి రైతు ఖర్చు చేసినది నమోదు చేయండి. Dodla దాన్ని ధృవీకరిస్తుంది.', 'അഡ്വാൻസിൽ നിന്ന് കർഷകൻ ചെലവഴിച്ചത് രേഖപ്പെടുത്തുക. Dodla അത് പരിശോധിക്കും.'],
 'Recovered against advances': ['अग्रिम के सामने वसूली', 'முன்பணத்திற்கு எதிராக வசூலானது', 'అడ్వాన్స్‌లకు ఎదురుగా వసూలైంది', 'അഡ്വാൻസിനെതിരെ തിരിച്ചുപിടിച്ചത്'],
 'Recovered from supply': ['सप्लाई से वसूली', 'சப்ளையிலிருந்து வசூலானது', 'సరఫరా నుండి వసూలైంది', 'സപ്ലൈയിൽ നിന്ന് തിരിച്ചുപിടിച്ചത്'],
@@ -1784,11 +1783,10 @@ const TR = {
 'Transportation': ['ढुलाई', 'போக்குவரத்து', 'రవాణా', 'ഗതാഗതം'],
 'Transportation and loading': ['ढुलाई और लदाई', 'போக்குவரத்து மற்றும் ஏற்றுதல்', 'రవాణా, లోడింగ్', 'ഗതാഗതവും കയറ്റലും'],
 'Try with a sample': ['नमूने से आज़माएं', 'மாதிரியுடன் முயற்சி செய்', 'నమూనాతో ప్రయత్నించండి', 'സാമ്പിൾ ഉപയോഗിച്ച് നോക്കുക'],
-'Raw Material bought from farmers': ['किसानों से खरीदा गया कच्चा माल', 'விவசாயிகளிடம் வாங்கிய மூலப்பொருள்', 'రైతుల నుండి కొన్న ముడి సరుకు', 'കർഷകരിൽ നിന്ന് വാങ്ങിയ അസംസ്കൃത വസ്തു'],
-'Raw Material bought from farmers and supplied to Dodla': ['किसानों से खरीदा और Dodla को सप्लाई किया गया कच्चा माल', 'விவசாயிகளிடம் வாங்கி Dodla-க்கு வழங்கிய மூலப்பொருள்', 'రైతుల నుండి కొని Dodlaకు సరఫరా చేసిన ముడి సరుకు', 'കർഷകരിൽ നിന്ന് വാങ്ങി Dodla-ക്ക് നൽകിയ അസംസ്കൃത വസ്തു'],
-'Raw Material (leaf)': ['कच्चा माल (पत्ते)', 'மூலப்பொருள் (இலை)', 'ముడి సరుకు (ఆకు)', 'അസംസ്കൃത വസ്തു (ഇല)'],
-'Raw Material procurement through master suppliers': ['मास्टर सप्लायर के ज़रिए कच्चे माल की खरीद', 'மாஸ்டர் சப்ளையர்கள் மூலம் மூலப்பொருள் கொள்முதல்', 'మాస్టర్ సప్లయర్ల ద్వారా ముడి సరుకు కొనుగోలు', 'മാസ്റ്റർ സപ്ലയർമാർ വഴി അസംസ്കൃത വസ്തു സംഭരണം'],
-'Raw Material supplied': ['सप्लाई किया गया कच्चा माल', 'வழங்கிய மூலப்பொருள்', 'సరఫరా చేసిన ముడి సరుకు', 'നൽകിയ അസംസ്കൃത വസ്തു'],
+'Material bought from farmers': ['किसानों से खरीदा गया सामग्री', 'விவசாயிகளிடம் வாங்கிய பொருள்', 'రైతుల నుండి కొన్న సరుకు', 'കർഷകരിൽ നിന്ന് വാങ്ങിയ അസംസ്കൃത വസ്തു'],
+'Material bought from farmers and supplied to Dodla': ['किसानों से खरीदा और Dodla को सप्लाई किया गया सामग्री', 'விவசாயிகளிடம் வாங்கி Dodla-க்கு வழங்கிய பொருள்', 'రైతుల నుండి కొని Dodlaకు సరఫరా చేసిన సరుకు', 'കർഷകരിൽ നിന്ന് വാങ്ങി Dodla-ക്ക് നൽകിയ അസംസ്കൃത വസ്തു'],
+'Material (leaf)': ['सामग्री (पत्ते)', 'பொருள் (இலை)', 'సరుకు (ఆకు)', 'അസംസ്കൃത വസ്തു (ഇല)'],
+'Material procurement through master suppliers': ['मास्टर सप्लायर के ज़रिए सामग्री की खरीद', 'மாஸ்டர் சப்ளையர்கள் மூலம் பொருள் கொள்முதல்', 'మాస్టర్ సప్లయర్ల ద్వారా సరుకు కొనుగోలు', 'മാസ്റ്റർ സപ്ലയർമാർ വഴി അസംസ്കൃത വസ്തു സംഭരണം'],
 'UPI': ['UPI', 'UPI', 'UPI', 'UPI'],
 'Unadjusted advance with the supplier': ['सप्लायर के पास बिना समायोजित अग्रिम', 'சப்ளையரிடம் சரிசெய்யாத முன்பணம்', 'సప్లయర్ వద్ద సర్దుబాటు కాని అడ్వాన్స్', 'സപ്ലയറുടെ കൈവശം ക്രമീകരിക്കാത്ത അഡ്വാൻസ്'],
 'Unadjusted advance with you': ['आपके पास बिना समायोजित अग्रिम', 'உங்களிடம் சரிசெய்யாத முன்பணம்', 'మీ వద్ద సర్దుబాటు కాని అడ్వాన్స్', 'നിങ്ങളുടെ കൈവശം ക്രമീകരിക്കാത്ത അഡ്വാൻസ്'],
@@ -1844,7 +1842,7 @@ const TR = {
 '{a} paid to {f}': ['{f} को {a} दिया', '{f}-க்கு {a} செலுத்தப்பட்டது', '{f}కి {a} చెల్లించారు', '{f}-ന് {a} നൽകി'],
 '{a} payable to farmer': ['किसान को {a} देय', 'விவசாயிக்கு {a} தர வேண்டும்', 'రైతుకు {a} చెల్లించాలి', 'കർഷകന് {a} നൽകാനുണ്ട്'],
 '{a} recovered against advance': ['अग्रिम के सामने {a} वसूल', 'முன்பணத்திற்கு எதிராக {a} வசூல்', 'అడ్వాన్స్‌కు ఎదురుగా {a} వసూలు', 'അഡ്വാൻസിനെതിരെ {a} തിരിച്ചുപിടിച്ചു'],
-'{a} to pay to farmers for Raw Material supplied ({n} farmers)': ['सप्लाई किए गए कच्चे माल के लिए किसानों को {a} देना है ({n} किसान)', 'வழங்கிய மூலப்பொருளுக்கு விவசாயிகளுக்கு {a} தர வேண்டும் ({n} விவசாயிகள்)', 'సరఫరా చేసిన ముడి సరుకుకు రైతులకు {a} చెల్లించాలి ({n} రైతులు)', 'നൽകിയ അസംസ്കൃത വസ്തുവിന് കർഷകർക്ക് {a} നൽകാനുണ്ട് ({n} കർഷകർ)'],
+'{a} to pay to farmers for Material supplied ({n} farmers)': ['सप्लाई किए गए सामग्री के लिए किसानों को {a} देना है ({n} किसान)', 'வழங்கிய பொருளுக்கு விவசாயிகளுக்கு {a} தர வேண்டும் ({n} விவசாயிகள்)', 'సరఫరా చేసిన సరుకుకు రైతులకు {a} చెల్లించాలి ({n} రైతులు)', 'നൽകിയ അസംസ്കൃത വസ്തുവിന് കർഷകർക്ക് {a} നൽകാനുണ്ട് ({n} കർഷകർ)'],
 '{c} {a} sent to Dodla': ['{c} {a} Dodla को भेजा', '{c} {a} Dodla-க்கு அனுப்பப்பட்டது', '{c} {a} Dodlaకు పంపబడింది', '{c} {a} Dodla-ക്ക് അയച്ചു'],
 '{f} has no advance outstanding.': ['{f} पर कोई अग्रिम बकाया नहीं।', '{f}-க்கு நிலுவை முன்பணம் இல்லை.', '{f}కి బాకీ అడ్వాన్స్ లేదు.', '{f}-ന് ബാക്കി അഡ്വാൻസില്ല.'],
 '{f} has {a} advance outstanding.': ['{f} पर {a} अग्रिम बकाया है।', '{f}-க்கு {a} முன்பணம் நிலுவையில் உள்ளது.', '{f}కి {a} అడ్వాన్స్ బాకీ ఉంది.', '{f}-ന് {a} അഡ്വാൻസ് ബാക്കിയുണ്ട്.'],
@@ -2260,7 +2258,7 @@ function payPreview() {
 }
 // material lines: each has its own material, quantity, unit, rate and value; the first line keeps the ids the scanner fills
 const mline = (p, it = {}, first = false) => { const id = k => first ? ` id="${p}${k}"` : ''; return `<div class="mline">
-  <div class="mlhead"><select class="inp" name="m_mat"${id('Mat')} aria-label="${t('Raw material')}">${DB.materials.map(m => `<option value="${m.id}" ${it.material === m.id ? 'selected' : ''}>${esc(t(m.en))}</option>`).join('')}</select><button type="button" class="mldel" data-act="mlDel" aria-label="${t('Remove')}">${ico('x', 18)}</button></div>
+  <div class="mlhead"><select class="inp" name="m_mat"${id('Mat')} aria-label="${t('Material')}">${DB.materials.map(m => `<option value="${m.id}" ${it.material === m.id ? 'selected' : ''}>${esc(t(m.en))}</option>`).join('')}</select><button type="button" class="mldel" data-act="mlDel" aria-label="${t('Remove')}">${ico('x', 18)}</button></div>
   <div class="mlgrid"><label>${t('Quantity')}<input class="inp n" name="m_qty"${id('Qty')} inputmode="decimal" value="${it.qty || ''}"></label><label>${t('Unit')}<select class="inp" name="m_unit"${id('Unit')}>${UNITS.map(u => `<option value="${u}" ${it.unit === u ? 'selected' : ''}>${t(u)}</option>`).join('')}</select></label>
   <label>${t('Rate per unit')}<input class="inp n" name="m_rate"${id('Rate')} inputmode="decimal" value="${it.rate || ''}"></label><label>${t('Value ₹')}<input class="inp n" name="m_val"${id('Value')} inputmode="decimal" value="${it.value || ''}" ${it.value && Math.abs(it.value - (it.qty || 0) * (it.rate || 0)) > Math.max(1, it.value * .005) ? 'data-manual="1"' : ''}></label></div></div>`; };
 const mlines = (p, items) => `<div class="mlines" id="${p}Lines"><span class="lbl">${t('Materials')}</span>${items.map((it, i) => mline(p, it, i === 0)).join('')}
@@ -2317,7 +2315,7 @@ function sPlanForm(s) {
   return `${sBack('home')}${h1(t('Monthly supply plan'))}
   <p class="muted" style="margin:0">${t('How much you expect to send to Dodla. Saving a plan for the same month and material replaces it.')}</p>
   <form id="sPlan" novalidate>
-    <div class="row2"><div class="f"><label for="plM">${t('Month')}</label><input class="inp" type="month" id="plM" name="month" value="${addMonths(monthOf(TODAY), 1)}"></div><div class="f"><label for="plMat">${t('Raw material')}</label><select class="inp" id="plMat" name="material">${DB.materials.map(m => `<option value="${m.id}">${esc(t(m.en))}</option>`).join('')}</select></div></div>
+    <div class="row2"><div class="f"><label for="plM">${t('Month')}</label><input class="inp" type="month" id="plM" name="month" value="${addMonths(monthOf(TODAY), 1)}"></div><div class="f"><label for="plMat">${t('Material')}</label><select class="inp" id="plMat" name="material">${DB.materials.map(m => `<option value="${m.id}">${esc(t(m.en))}</option>`).join('')}</select></div></div>
     <div class="f"><label for="plQty">${t('Expected quantity (MT)')}</label><input class="inp bigin n" style="padding-left:14px" id="plQty" name="mt" inputmode="decimal"></div>
     <div class="f"><label for="plNote">${t('Note')} ${opt('optional')}</label><input class="inp" id="plNote" name="note"></div>
     <button class="btn pri block" type="submit">${t('Save plan')}</button></form>`;
@@ -2349,7 +2347,7 @@ function attnDw() {
 function settingsDw() {
   openDw(`${dwHead('Settings', 'Admin only')}
   <button class="fcard" data-act="tab" data-v="users"><div class="top2"><div><b style="font-size:16px">${ico('users', 18)} Users</b><div class="small muted">Dodla staff accounts, roles and passwords</div></div><span class="chev">›</span></div></button>
-  <button class="fcard" data-act="tab" data-v="masters"><div class="top2"><div><b style="font-size:16px">${ico('ledger', 18)} Masters</b><div class="small muted">Raw materials, expense categories, Dodla bank accounts</div></div><span class="chev">›</span></div></button>`);
+  <button class="fcard" data-act="tab" data-v="masters"><div class="top2"><div><b style="font-size:16px">${ico('ledger', 18)} Masters</b><div class="small muted">Materials, expense categories, Dodla bank accounts</div></div><span class="chev">›</span></div></button>`);
 }
 const REPORT_VIEWS = ['reports', 'suppliers', 'farmers', 'review', 'invoices', 'procurement', 'purchases', 'ledgers'];
 // invoices were removed (9 Dec 2026, client): old links to the invoice report land on Bought from farmers
@@ -2499,7 +2497,7 @@ function mLedgers() {
 }
 let chartSeen = false; // bars grow in only the first time the chart is drawn
 const chartMonths = () => { const cur = monthOf(TODAY); return Array.from({ length: 12 }, (_, i) => supplyMonth(addMonths(cur, i - 11))); };
-// actual raw material supplied to Dodla, last 12 months; this month is labelled, the rest show on hover
+// actual material supplied to Dodla, last 12 months; this month is labelled, the rest show on hover
 function supplyChart() {
   const cur = monthOf(TODAY), data = chartMonths();
   const maxT = Math.max(1, ...data.map(d => d.procKg / 1000));
@@ -2521,7 +2519,7 @@ function supplyChart() {
   });
   g += `<line x1="${Lp}" x2="${W - R}" y1="${base}" y2="${base}" stroke="var(--muted)" stroke-opacity=".6" stroke-width="1"/>`;
   const anim = chartSeen ? '' : ' anim'; chartSeen = true;
-  return `<div class="chartwrap${anim}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Raw Material bought from farmers by month, last 12 months, in metric tonnes">${g}</svg></div>`;
+  return `<div class="chartwrap${anim}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Material bought from farmers by month, last 12 months, in metric tonnes">${g}</svg></div>`;
 }
 // one quiet line of headline figures above the chart
 function chartStats() {
@@ -2741,7 +2739,7 @@ function mMasters() {
     : `<div class="toggle"><span>${esc(c.en)}</span><span class="renact"><button class="linkbtn" data-act="renAsk" data-k="${kind || 'materials'}" data-id="${c.id}" aria-label="Rename ${esc(c.en)}">Rename</button>${kind ? `<input type="checkbox" data-act="catToggle" data-k="${kind}" data-id="${c.id}" ${c.active !== false ? 'checked' : ''} aria-label="Show ${esc(c.en)}">` : ''}</span></div>`).join('')}
     <form id="mMaster" data-k="${kind || 'mat'}" class="btnrow" style="flex-direction:row;margin-top:8px" novalidate><input class="inp" name="en" placeholder="Add new" style="flex:1;min-width:0" aria-label="New ${title}"><button class="btn" type="submit">Add</button></form></section>`;
   return `<div class="pagehead"><div><h2>Masters</h2><p>Lists used across the app. Rename changes the name everywhere, past records included. Turning a category off hides it from new entries; past records keep it.</p></div></div>
-  <div class="grid2 even">${list('Raw materials', DB.materials, '')}${list('Master supplier expense categories', DB.scats, 'scats')}</div>
+  <div class="grid2 even">${list('Materials', DB.materials, '')}${list('Master supplier expense categories', DB.scats, 'scats')}</div>
   <div class="grid2 even">
     <section class="card"><div class="card-h"><h3>Dodla bank accounts</h3></div>${DB.bankAccts.map(a => `<div class="toggle"><span>${esc(a)}</span></div>`).join('')}<form id="mBankAcct" class="btnrow" style="flex-direction:row;margin-top:8px" novalidate><input class="inp" name="acct" placeholder="e.g. SBI Current ••••1234" style="flex:1;min-width:0" aria-label="New bank account"><button class="btn" type="submit">Add</button></form></section></div>`;
 }
@@ -3135,7 +3133,7 @@ document.addEventListener('mouseover', ev => { const el = ev.target.closest && e
 document.addEventListener('mousemove', ev => { if (!tipEl.hidden && ev.target.closest && ev.target.closest('[data-tip]')) placeTip(ev.clientX, ev.clientY); });
 document.addEventListener('mouseout', ev => { if (ev.target.closest && ev.target.closest('[data-tip]')) tipEl.hidden = true; });
 document.addEventListener('focusin', ev => { const el = ev.target.closest && ev.target.closest('[data-tip]'); if (!el) { tipEl.hidden = true; return; } tipEl.innerHTML = el.dataset.tip; tipEl.hidden = false; const b = el.getBoundingClientRect(); placeTip(b.left + b.width / 2, b.top + 30); });
-document.addEventListener('scroll', () => { tipEl.hidden = true; }, true);
+document.addEventListener('scroll', () => { tipEl.hidden = true; }, true);
 // web sign-ins end with the day, even if the page stays open overnight
 const dayCheck = () => { if (sessionOver()) { S.sess = null; S.expired = true; closeDw(); savePref(); render(); } };
 setInterval(dayCheck, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) dayCheck(); });

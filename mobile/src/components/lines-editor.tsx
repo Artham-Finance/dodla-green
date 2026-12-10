@@ -54,7 +54,7 @@ export function LinesEditor({ lines, onChange, materials, filled }: { lines: Lin
         <View key={i} style={s.mline}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ flex: 1 }}>
-              <Select filled={hl(i, 'materialId')} value={l.materialId || first} onChange={v => set(i, { materialId: v })} placeholder={t('Raw material')} options={mats.map(m => ({ value: m.id, label: t(m.en) }))} />
+              <Select filled={hl(i, 'materialId')} value={l.materialId || first} onChange={v => set(i, { materialId: v })} placeholder={t('Material')} options={mats.map(m => ({ value: m.id, label: t(m.en) }))} />
             </View>
             <Pressable onPress={() => remove(i)} accessibilityRole="button" accessibilityLabel={t('Remove')} hitSlop={4} style={s.del}><Icon name="x" size={20} color={C.muted} /></Pressable>
           </View>

@@ -1,7 +1,8 @@
 // Recent activity (staff): every entry master suppliers record, newest first,
 // in one list, with full details for each entry. Nothing is stored here: the
 // list is read from the record tables, so a new entry shows up as soon as it
-// is saved. Client request, 10 Dec 2026.
+// is saved. Client request, 10 Dec 2026. Invoices to Dodla and repayments to
+// Dodla are not shown: Dodla stopped tracking them (DNP RM, 9 Dec 2026).
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
@@ -10,9 +11,9 @@ import { staffOnly } from '../perm.js';
 
 // The filter's transaction types. "Payment to farmer" covers both parts of
 // Pay farmer: the advance and the payment against items supplied.
-export const ACTIVITY_TYPES = ['farmer', 'pay', 'purchase', 'fund', 'own_expense', 'farmer_repayment', 'supplier_repayment', 'invoice'] as const;
+export const ACTIVITY_TYPES = ['farmer', 'pay', 'purchase', 'fund', 'own_expense', 'farmer_repayment'] as const;
 // One kind per record table; the detail call takes the kind.
-export const ACTIVITY_KINDS = ['farmer', 'advance', 'payment', 'purchase', 'fund', 'own_expense', 'farmer_repayment', 'supplier_repayment', 'invoice'] as const;
+export const ACTIVITY_KINDS = ['farmer', 'advance', 'payment', 'purchase', 'fund', 'own_expense', 'farmer_repayment'] as const;
 type Kind = (typeof ACTIVITY_KINDS)[number];
 
 // Every branch returns the same columns. `date` is the entry's own date (a
@@ -36,12 +37,7 @@ const FEED = `
   select 'own_expense', 'own_expense', e.id, e.supplier_id, null, e.date, e.created_at, e.amount,
          concat_ws(' · ', coalesce(c.en, e.category_id), e.mode, nullif(e.remarks, '')) from own_expenses e left join categories c on c.kind = 'supplier' and c.id = e.category_id
   union all
-  select 'farmer_repayment', 'farmer_repayment', r.id, r.supplier_id, r.farmer_id, r.date, r.created_at, r.amount, concat_ws(' · ', 'Advance repaid', r.mode) from farmer_repayments r
-  union all
-  select 'supplier_repayment', 'supplier_repayment', r.id, r.supplier_id, null, r.date, r.created_at, r.amount,
-         concat_ws(' · ', r.mode, case r.status when 'Submitted' then 'Waiting for approval' else r.status end) from supplier_repayments r
-  union all
-  select 'invoice', 'invoice', i.id, i.supplier_id, null, i.date, i.created_at, i.total, concat_ws(' · ', i.inv_no, i.status) from invoices i`;
+  select 'farmer_repayment', 'farmer_repayment', r.id, r.supplier_id, r.farmer_id, r.date, r.created_at, r.amount, concat_ws(' · ', 'Advance repaid', r.mode) from farmer_repayments r`;
 
 const List = z.object({
   supplierId: z.coerce.number().int().positive().optional(),
@@ -93,7 +89,7 @@ export function activityRoutes(app: FastifyInstance, db: Db) {
 
 const TABLE: Record<Kind, string> = {
   farmer: 'farmers', advance: 'farmer_advances', payment: 'farmer_payments', purchase: 'purchases', fund: 'funds',
-  own_expense: 'own_expenses', farmer_repayment: 'farmer_repayments', supplier_repayment: 'supplier_repayments', invoice: 'invoices',
+  own_expense: 'own_expenses', farmer_repayment: 'farmer_repayments',
 };
 
 async function detail(db: Db, kind: Kind, id: number) {
@@ -138,17 +134,6 @@ async function detail(db: Db, kind: Kind, id: number) {
       record = { ...base, amount: Number(x.amount), mode: x.mode, categoryId: x.category_id, category: c?.en ?? x.category_id, status: x.status };
       break;
     }
-    case 'supplier_repayment':
-      record = { ...base, amount: Number(x.amount), mode: x.mode, utr: x.utr, status: x.status, note: x.note };
-      extra = { history: await q('select status, by_name as "by", at, note from supplier_repayment_history where repayment_id = $1 order by at, id') };
-      break;
-    case 'invoice':
-      record = { ...base, by: null, amount: Number(x.total), invNo: x.inv_no, kg: Number(x.kg), status: x.status, acceptedKg: Number(x.accepted_kg), acceptedValue: Number(x.accepted_value), note: x.note, scanned: x.scanned };
-      extra = {
-        lines: await lines('invoice_lines', 'invoice_id'),
-        history: await q('select status, by_name as "by", at, note from invoice_history where invoice_id = $1 order by at, id'),
-      };
-      break;
   }
   return {
     kind,

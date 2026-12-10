@@ -380,7 +380,7 @@ function payPreview() {
 }
 // material lines: each has its own material, quantity, unit, rate and value; the first line keeps the ids the scanner fills
 const mline = (p, it = {}, first = false) => { const id = k => first ? ` id="${p}${k}"` : ''; return `<div class="mline">
-  <div class="mlhead"><select class="inp" name="m_mat"${id('Mat')} aria-label="${t('Raw material')}">${DB.materials.map(m => `<option value="${m.id}" ${it.material === m.id ? 'selected' : ''}>${esc(t(m.en))}</option>`).join('')}</select><button type="button" class="mldel" data-act="mlDel" aria-label="${t('Remove')}">${ico('x', 18)}</button></div>
+  <div class="mlhead"><select class="inp" name="m_mat"${id('Mat')} aria-label="${t('Material')}">${DB.materials.map(m => `<option value="${m.id}" ${it.material === m.id ? 'selected' : ''}>${esc(t(m.en))}</option>`).join('')}</select><button type="button" class="mldel" data-act="mlDel" aria-label="${t('Remove')}">${ico('x', 18)}</button></div>
   <div class="mlgrid"><label>${t('Quantity')}<input class="inp n" name="m_qty"${id('Qty')} inputmode="decimal" value="${it.qty || ''}"></label><label>${t('Unit')}<select class="inp" name="m_unit"${id('Unit')}>${UNITS.map(u => `<option value="${u}" ${it.unit === u ? 'selected' : ''}>${t(u)}</option>`).join('')}</select></label>
   <label>${t('Rate per unit')}<input class="inp n" name="m_rate"${id('Rate')} inputmode="decimal" value="${it.rate || ''}"></label><label>${t('Value ₹')}<input class="inp n" name="m_val"${id('Value')} inputmode="decimal" value="${it.value || ''}" ${it.value && Math.abs(it.value - (it.qty || 0) * (it.rate || 0)) > Math.max(1, it.value * .005) ? 'data-manual="1"' : ''}></label></div></div>`; };
 const mlines = (p, items) => `<div class="mlines" id="${p}Lines"><span class="lbl">${t('Materials')}</span>${items.map((it, i) => mline(p, it, i === 0)).join('')}
@@ -437,7 +437,7 @@ function sPlanForm(s) {
   return `${sBack('home')}${h1(t('Monthly supply plan'))}
   <p class="muted" style="margin:0">${t('How much you expect to send to Dodla. Saving a plan for the same month and material replaces it.')}</p>
   <form id="sPlan" novalidate>
-    <div class="row2"><div class="f"><label for="plM">${t('Month')}</label><input class="inp" type="month" id="plM" name="month" value="${addMonths(monthOf(TODAY), 1)}"></div><div class="f"><label for="plMat">${t('Raw material')}</label><select class="inp" id="plMat" name="material">${DB.materials.map(m => `<option value="${m.id}">${esc(t(m.en))}</option>`).join('')}</select></div></div>
+    <div class="row2"><div class="f"><label for="plM">${t('Month')}</label><input class="inp" type="month" id="plM" name="month" value="${addMonths(monthOf(TODAY), 1)}"></div><div class="f"><label for="plMat">${t('Material')}</label><select class="inp" id="plMat" name="material">${DB.materials.map(m => `<option value="${m.id}">${esc(t(m.en))}</option>`).join('')}</select></div></div>
     <div class="f"><label for="plQty">${t('Expected quantity (MT)')}</label><input class="inp bigin n" style="padding-left:14px" id="plQty" name="mt" inputmode="decimal"></div>
     <div class="f"><label for="plNote">${t('Note')} ${opt('optional')}</label><input class="inp" id="plNote" name="note"></div>
     <button class="btn pri block" type="submit">${t('Save plan')}</button></form>`;

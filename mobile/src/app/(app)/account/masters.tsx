@@ -16,7 +16,7 @@ import { useLoad } from '@/lib/use-load';
 type Item = { id: string | number; name: string; active: boolean };
 interface ListDef { title: string; path: string; nameKey: 'en' | 'label'; items: (m: Masters) => Item[]; placeholder: string }
 const LISTS: ListDef[] = [
-  { title: 'Raw materials', path: '/masters/materials', nameKey: 'en', placeholder: 'Add new', items: m => m.materials.map(x => ({ id: x.id, name: x.en, active: x.active })) },
+  { title: 'Materials', path: '/masters/materials', nameKey: 'en', placeholder: 'Add new', items: m => m.materials.map(x => ({ id: x.id, name: x.en, active: x.active })) },
   { title: 'Master supplier expense categories', path: '/masters/categories/supplier', nameKey: 'en', placeholder: 'Add new', items: m => m.supplierCategories.map(x => ({ id: x.id, name: x.en, active: x.active })) },
   { title: 'Farmer expense categories', path: '/masters/categories/farm', nameKey: 'en', placeholder: 'Add new', items: m => m.farmCategories.map(x => ({ id: x.id, name: x.en, active: x.active })) },
   { title: 'Dodla bank accounts', path: '/masters/bank-accounts', nameKey: 'label', placeholder: 'e.g. SBI Current ••••1234', items: m => (m.bankAccounts ?? []).map(x => ({ id: x.id, name: x.label, active: x.active })) },

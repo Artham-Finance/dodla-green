@@ -24,7 +24,7 @@ function attnDw() {
 function settingsDw() {
   openDw(`${dwHead('Settings', 'Admin only')}
   <button class="fcard" data-act="tab" data-v="users"><div class="top2"><div><b style="font-size:16px">${ico('users', 18)} Users</b><div class="small muted">Dodla staff accounts, roles and passwords</div></div><span class="chev">›</span></div></button>
-  <button class="fcard" data-act="tab" data-v="masters"><div class="top2"><div><b style="font-size:16px">${ico('ledger', 18)} Masters</b><div class="small muted">Raw materials, expense categories, Dodla bank accounts</div></div><span class="chev">›</span></div></button>`);
+  <button class="fcard" data-act="tab" data-v="masters"><div class="top2"><div><b style="font-size:16px">${ico('ledger', 18)} Masters</b><div class="small muted">Materials, expense categories, Dodla bank accounts</div></div><span class="chev">›</span></div></button>`);
 }
 const REPORT_VIEWS = ['reports', 'suppliers', 'farmers', 'review', 'invoices', 'procurement', 'purchases', 'ledgers'];
 // invoices were removed (9 Dec 2026, client): old links to the invoice report land on Bought from farmers
@@ -174,7 +174,7 @@ function mLedgers() {
 }
 let chartSeen = false; // bars grow in only the first time the chart is drawn
 const chartMonths = () => { const cur = monthOf(TODAY); return Array.from({ length: 12 }, (_, i) => supplyMonth(addMonths(cur, i - 11))); };
-// actual raw material supplied to Dodla, last 12 months; this month is labelled, the rest show on hover
+// actual material supplied to Dodla, last 12 months; this month is labelled, the rest show on hover
 function supplyChart() {
   const cur = monthOf(TODAY), data = chartMonths();
   const maxT = Math.max(1, ...data.map(d => d.procKg / 1000));
@@ -196,7 +196,7 @@ function supplyChart() {
   });
   g += `<line x1="${Lp}" x2="${W - R}" y1="${base}" y2="${base}" stroke="var(--muted)" stroke-opacity=".6" stroke-width="1"/>`;
   const anim = chartSeen ? '' : ' anim'; chartSeen = true;
-  return `<div class="chartwrap${anim}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Raw Material bought from farmers by month, last 12 months, in metric tonnes">${g}</svg></div>`;
+  return `<div class="chartwrap${anim}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Material bought from farmers by month, last 12 months, in metric tonnes">${g}</svg></div>`;
 }
 // one quiet line of headline figures above the chart
 function chartStats() {
@@ -416,7 +416,7 @@ function mMasters() {
     : `<div class="toggle"><span>${esc(c.en)}</span><span class="renact"><button class="linkbtn" data-act="renAsk" data-k="${kind || 'materials'}" data-id="${c.id}" aria-label="Rename ${esc(c.en)}">Rename</button>${kind ? `<input type="checkbox" data-act="catToggle" data-k="${kind}" data-id="${c.id}" ${c.active !== false ? 'checked' : ''} aria-label="Show ${esc(c.en)}">` : ''}</span></div>`).join('')}
     <form id="mMaster" data-k="${kind || 'mat'}" class="btnrow" style="flex-direction:row;margin-top:8px" novalidate><input class="inp" name="en" placeholder="Add new" style="flex:1;min-width:0" aria-label="New ${title}"><button class="btn" type="submit">Add</button></form></section>`;
   return `<div class="pagehead"><div><h2>Masters</h2><p>Lists used across the app. Rename changes the name everywhere, past records included. Turning a category off hides it from new entries; past records keep it.</p></div></div>
-  <div class="grid2 even">${list('Raw materials', DB.materials, '')}${list('Master supplier expense categories', DB.scats, 'scats')}</div>
+  <div class="grid2 even">${list('Materials', DB.materials, '')}${list('Master supplier expense categories', DB.scats, 'scats')}</div>
   <div class="grid2 even">
     <section class="card"><div class="card-h"><h3>Dodla bank accounts</h3></div>${DB.bankAccts.map(a => `<div class="toggle"><span>${esc(a)}</span></div>`).join('')}<form id="mBankAcct" class="btnrow" style="flex-direction:row;margin-top:8px" novalidate><input class="inp" name="acct" placeholder="e.g. SBI Current ••••1234" style="flex:1;min-width:0" aria-label="New bank account"><button class="btn" type="submit">Add</button></form></section></div>`;
 }
