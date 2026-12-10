@@ -1,18 +1,20 @@
 name: Deploy
 
+# Every merge to main: CI → build → test server (dodla-test.artham.app) →
+# production (dodla.artham.app) once someone approves. Production gets the
+# same commit and the same compiled API that just passed on test; only the
+# website's baked-in API address differs. The approval is the `production`
+# environment's required-reviewer rule (Settings → Environments).
+
 on:
   push:
     branches: [main]
   # Re-run a deploy by hand without pushing an empty commit.
   workflow_dispatch:
 
-concurrency:
-  # One deploy at a time, never cancelled mid-flight. A queued run waits.
-  group: deploy-production
-  cancel-in-progress: false
-
 env:
-  DOMAIN: dodla.artham.app
+  TEST_DOMAIN: dodla-test.artham.app
+  PROD_DOMAIN: dodla.artham.app
 
 jobs:
   # The gate: web build check, backend tests on PostgreSQL, app checks.
@@ -29,146 +31,73 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Website (the Expo app, exported for the web)
-        working-directory: mobile
-        env:
-          # same origin: nginx sends /api to the API on the box
-          EXPO_PUBLIC_API_URL: https://${{ env.DOMAIN }}/api
-        run: |
-          set -euo pipefail
-          npm ci
-          npx expo export --platform web --output-dir "$RUNNER_TEMP/release/web"
-          printf '{"commit":"%s","deployedAt":"%s"}\n' "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RUNNER_TEMP/release/web/version.json"
-
       - name: API (compiled; production dependencies only, all pure JavaScript)
         working-directory: backend
         run: |
           set -euo pipefail
           npm ci
           npm run build
-          A="$RUNNER_TEMP/release/api"
+          A="$RUNNER_TEMP/api"
           mkdir -p "$A"
           cp -R dist migrations package.json package-lock.json "$A/"
           (cd "$A" && npm ci --omit=dev --no-audit --no-fund)
           echo "$GITHUB_SHA" > "$A/COMMIT"
 
+      # The website reads its API address at build time, so it is built once
+      # per server (same origin: nginx sends /api to the API on that box).
+      - name: Website (the Expo app, exported for the web), once per server
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          npm ci
+          now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          for target in "test:$TEST_DOMAIN" "prod:$PROD_DOMAIN"; do
+            name=${target%%:*}; domain=${target#*:}
+            R="$RUNNER_TEMP/release-$name"
+            EXPO_PUBLIC_API_URL="https://$domain/api" npx expo export --platform web --clear --output-dir "$R/web"
+            printf '{"commit":"%s","deployedAt":"%s"}\n' "$GITHUB_SHA" "$now" > "$R/web/version.json"
+            cp -R "$RUNNER_TEMP/api" "$R/api"
+            # the address really is baked in (and the other one is not)
+            grep -rqF "https://$domain/api" "$R/web/_expo" || { echo "::error::$name website does not contain https://$domain/api"; exit 1; }
+          done
+          ! grep -rqF "https://$PROD_DOMAIN/api" "$RUNNER_TEMP/release-test/web/_expo" || { echo "::error::test website points at production"; exit 1; }
+
       - uses: actions/upload-artifact@v4
         with:
-          name: release
-          path: ${{ runner.temp }}/release
+          name: release-test
+          path: ${{ runner.temp }}/release-test
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-prod
+          path: ${{ runner.temp }}/release-prod
           retention-days: 7
 
-  deploy:
-    name: Deploy → Lightsail
-    runs-on: ubuntu-latest
+  test:
+    name: Test server
     needs: build
-    environment: production
-    env:
-      HOST: ${{ secrets.PROD_SERVER_HOST }}
-      DEPLOY_SHA: ${{ github.sha }}
+    # one deploy per server at a time, never cancelled mid-flight
+    concurrency:
+      group: deploy-test
+      cancel-in-progress: false
+    uses: ./.github/workflows/deploy-server.yml
+    with:
+      environment: test
+      domain: dodla-test.artham.app
+      artifact: release-test
+      secret_prefix: TEST
+    secrets: inherit
 
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: release
-          path: ${{ runner.temp }}/release
-
-      - name: Set up SSH
-        env:
-          SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
-        run: |
-          set -euo pipefail
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -T 15 -t ed25519 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          printf 'Host prod\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  ConnectTimeout 20\n' "$HOST" > ~/.ssh/config
-
-      - name: Upload the release
-        run: |
-          set -euo pipefail
-          REL="/app/releases/$DEPLOY_SHA"
-          # into a fresh directory; the running release is untouched until the switch
-          ssh prod "rm -rf '$REL.partial' && mkdir -p '$REL.partial'"
-          rsync -az --delete "$RUNNER_TEMP/release/" "prod:$REL.partial/"
-
-      - name: Migrate, switch, restart
-        env:
-          ADMIN_PASSWORD: ${{ secrets.PROD_ADMIN_PASSWORD }}
-        run: |
-          set -euo pipefail
-          # The Admin password travels on its own over stdin into a file only
-          # ubuntu can read, never on a command line or in the log. (The script
-          # below arrives on stdin too, so it cannot share that channel.)
-          printf '%s' "$ADMIN_PASSWORD" | ssh prod 'umask 077 && cat > ~/.dodla-admin-pw'
-          ssh prod bash -s -- "$DEPLOY_SHA" <<'EOF'
-          set -euo pipefail
-          ADMIN_PASSWORD=$(cat ~/.dodla-admin-pw); rm -f ~/.dodla-admin-pw
-          SHA=$1; REL=/app/releases/$SHA
-          sudo rm -rf "$REL" && mv "$REL.partial" "$REL"
-          # the API's code is root-owned: the service account can read it, not change it
-          sudo chown -R root:root "$REL/api" && sudo chmod -R go-w "$REL/api"
-          # run a script as the API's account with the API's settings
-          as_api() { sudo -u dodla-api bash -c 'set -a; . /etc/dodla/api.env; set +a; cd "$0"; exec "$@"' "$REL/api" "$@"; }
-          echo "→ migrations"
-          as_api node dist/migrate.js
-          echo "→ first Admin (create-only)"
-          printf '%s\n' "$ADMIN_PASSWORD" | sudo -u dodla-api bash -c 'read -r ADMIN_PASSWORD; export ADMIN_PASSWORD ADMIN_LOGIN=dodla.admin ADMIN_NAME="Dodla Admin"; set -a; . /etc/dodla/api.env; set +a; cd "$0"; exec node dist/seed-admin.js' "$REL/api"
-          PREV=$(readlink -f /app/current)
-          ln -sfn "$REL" /app/current.tmp && mv -T /app/current.tmp /app/current
-          sudo systemctl restart dodla-api
-          # wait for the API; on failure put the previous release back
-          for i in $(seq 1 20); do
-            if curl -fsS -m 3 http://127.0.0.1:4000/health >/dev/null; then echo "✓ API up"; break; fi
-            if [ "$i" = 20 ]; then
-              echo "✗ API did not start; rolling back to $PREV"
-              sudo journalctl -u dodla-api -n 60 --no-pager || true
-              ln -sfn "$PREV" /app/current.tmp && mv -T /app/current.tmp /app/current
-              sudo systemctl restart dodla-api || true
-              exit 1
-            fi
-            sleep 2
-          done
-          cd /app/releases && ls -1t | grep -vx bootstrap | tail -n +6 | xargs -r sudo rm -rf
-          echo "→ /app/current → $SHA"
-          EOF
-
-      - name: HTTPS certificate (once DNS points here)
-        run: |
-          set -euo pipefail
-          resolved=$(dig +short A "$DOMAIN" @8.8.8.8 | tail -1 || true)
-          if [ "$resolved" != "$HOST" ]; then
-            echo "::notice::$DOMAIN resolves to '${resolved:-nothing}', not $HOST — skipping HTTPS for now."
-            exit 0
-          fi
-          ssh prod "sudo test -d /etc/letsencrypt/live/$DOMAIN" && { echo "✓ certificate present"; exit 0; }
-          ssh prod /app/init-ssl.sh
-
-      - name: Smoke test
-        run: |
-          set -euo pipefail
-          check() { # url want
-            code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$1" || echo 000)
-            printf '%-50s -> %s (want %s)\n' "$1" "$code" "$2"
-            [ "$code" = "$2" ] || { echo "::error::$1 returned $code, expected $2"; exit 1; }
-          }
-          if [ "$(dig +short A "$DOMAIN" @8.8.8.8 | tail -1 || true)" = "$HOST" ]; then
-            B="https://$DOMAIN"
-            redir=$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "http://$DOMAIN/")
-            echo "http://$DOMAIN/ -> $redir"
-            [ "$redir" = "301 https://$DOMAIN/" ] || { echo "::error::HTTP is not redirecting to HTTPS"; exit 1; }
-          else
-            B="http://$HOST"
-          fi
-          check "$B/"                 200
-          check "$B/suppliers"        200   # a deep link gets the app (SPA fallback)
-          check "$B/api/health"       200
-          check "$B/api/me"           401   # signed-out callers are refused
-          check "$B/.git/config"      404
-          curl -s -m 15 -o "$RUNNER_TEMP/index.html" "$B/"
-          grep -qi '<div id="root"' "$RUNNER_TEMP/index.html" || { echo "::error::$B/ is not serving the app"; exit 1; }
-          web=$(curl -s -m 15 "$B/version.json" | python3 -c 'import json,sys;print(json.load(sys.stdin)["commit"])')
-          api=$(curl -s -m 15 "$B/api/health" | python3 -c 'import json,sys;print(json.load(sys.stdin)["commit"])')
-          echo "website commit -> $web"; echo "API commit     -> $api"
-          [ "$web" = "$DEPLOY_SHA" ] && [ "$api" = "$DEPLOY_SHA" ] || { echo "::error::serving web=$web api=$api, deployed $DEPLOY_SHA"; exit 1; }
-          echo "✅ smoke test passed — $B is serving $DEPLOY_SHA"
+  production:
+    name: Production (after approval)
+    needs: test
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    uses: ./.github/workflows/deploy-server.yml
+    with:
+      environment: production
+      domain: dodla.artham.app
+      artifact: release-prod
+      secret_prefix: PROD
+    secrets: inherit

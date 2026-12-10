@@ -1,0 +1,6 @@
+[
+  { "ParameterKey": "SshPublicKey",  "ParameterValue": "ssh-ed25519 AAAA... github-actions-dodla-test" },
+  { "ParameterKey": "SshPublicKey2", "ParameterValue": "" },
+  { "ParameterKey": "Domain",        "ParameterValue": "dodla-test.artham.app" },
+  { "ParameterKey": "CertbotEmail",  "ParameterValue": "admin@artham.app" }
+]
