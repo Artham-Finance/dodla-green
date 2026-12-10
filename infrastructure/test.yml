@@ -11,8 +11,12 @@ Description: >
 # that keeps search engines out, and 7 days of backups. Keep the two files in step when either changes.
 #
 # Changing the bundle replaces the instance (Lightsail cannot resize). The
-# instance name is a parameter so a replacement can carry a new name; the
-# static IP follows !Ref, so dodla-test.artham.app keeps its address.
+# instance name is a parameter so a replacement can carry a new name.
+#
+# No static IP: the account is at its Lightsail static IP limit. The box uses
+# its own public IP, which survives a reboot but CHANGES on stop/start or
+# replacement. Then update the GoDaddy A record (dodla-test) and the
+# TEST_SERVER_HOST secret (environment `test`) to the new InstanceIp.
 
 Parameters:
   InstanceName:
@@ -237,21 +241,15 @@ Resources:
         BOOTSTRAPEOF
         bash /root/dodla-bootstrap.sh
 
-  TestStaticIp:
-    Type: AWS::Lightsail::StaticIp
-    Properties:
-      StaticIpName: dodla-test-ip
-      AttachedTo: !Ref TestInstance
-
 Outputs:
   InstanceName:
     Value: !Ref TestInstance
   InstanceIp:
-    Description: Static IP (GoDaddy A record for the domain)
-    Value: !GetAtt TestStaticIp.IpAddress
+    Description: Public IP (GoDaddy A record for the domain). Not static — changes on stop/start.
+    Value: !GetAtt TestInstance.PublicIpAddress
   SshCommand:
-    Value: !Sub "ssh ubuntu@${TestStaticIp.IpAddress}"
+    Value: !Sub "ssh ubuntu@${TestInstance.PublicIpAddress}"
   BootstrapLog:
-    Value: !Sub "ssh ubuntu@${TestStaticIp.IpAddress} sudo tail -f /var/log/dodla-bootstrap.log"
+    Value: !Sub "ssh ubuntu@${TestInstance.PublicIpAddress} sudo tail -f /var/log/dodla-bootstrap.log"
   AppUrl:
     Value: !Sub "https://${Domain}"

@@ -10,7 +10,7 @@
 | Uploaded documents and photos | `/var/lib/dodla/uploads` |
 | API settings (database password etc.) | `/etc/dodla/api.env` (made on the box; never in git) |
 | Server | Lightsail `ap-south-1`, CloudFormation stack `dodla-prod` (`infrastructure/prod.yml`), static IP `dodla-prod-ip` |
-| Test server | https://dodla-test.artham.app — same setup on a nano box (512 MB), stack `dodla-test` (`infrastructure/test.yml`), static IP `dodla-test-ip`. Its own database: nothing is shared with production. |
+| Test server | https://dodla-test.artham.app — same setup on a nano box (512 MB), stack `dodla-test` (`infrastructure/test.yml`). **No static IP** (the account is at its Lightsail limit): the address survives a reboot but changes on stop/start, and then the GoDaddy record and `TEST_SERVER_HOST` must be updated. Its own database: nothing is shared with production. |
 | Phone app | Expo project `@prakash-developer/dodla-green` |
 | Test phone app | EAS profile `preview`: an APK named "Dodla Green (Test)", id `app.artham.dodlagreen.test`, talking to the test server. Installs next to the Play Store app. Build: `npx eas-cli build -p android --profile preview` in `mobile/`. |
 
