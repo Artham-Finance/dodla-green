@@ -26,8 +26,8 @@ Parameters:
 
   BundleId:
     Type: String
-    Default: nano_3_0
-    Description: nano_3_0 = 512 MB RAM / 2 vCPU / 20 GB SSD (aws lightsail get-bundles lists the ids).
+    Default: nano_2_1
+    Description: nano_2_1 = 512 MB RAM / 2 vCPU / 20 GB SSD. Ids differ by region (ap-south-1 has the _2_1 family); aws lightsail get-bundles lists them.
 
   SshPublicKey:
     Type: String
