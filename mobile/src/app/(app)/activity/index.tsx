@@ -6,7 +6,8 @@ import { useState } from 'react';
 
 import { ActivitySheet, type ActivityItem } from '@/components/staff/activity-sheet';
 import { Empty, fdY, inr, MCard, MRow, plural } from '@/components/staff/kit';
-import { Btn, ErrorBox, Loading, PageHead, Screen, Select } from '@/components/ui';
+import { Btn, ErrorBox, IconTile, Loading, PageHead, Screen, Select } from '@/components/ui';
+import type { IconName } from '@/constants/icons';
 import { useSession } from '@/ctx';
 import { api } from '@/lib/api';
 import type { SupplierSummary } from '@/lib/types';
@@ -18,6 +19,12 @@ const TYPES = [
 ] as const;
 type TypeKey = (typeof TYPES)[number][0];
 const LABEL: Record<string, string> = Object.fromEntries(TYPES.filter(([k]) => k));
+// one icon per type, the same ones suppliers see in their + menu: green for
+// farmer transactions, grey for the supplier's own money with Dodla
+const ICON: Record<string, [IconName, boolean]> = {
+  farmer: ['userplus', false], pay: ['cash', false], purchase: ['plant', false], farmer_repayment: ['refund', false],
+  fund: ['rupee', true], own_expense: ['purse', true],
+};
 const PAGE = 50;
 
 export default function Activity() {
@@ -52,6 +59,7 @@ export default function Activity() {
         <MCard>
           {list.length ? list.map((x, k) => (
             <MRow key={x.kind + x.id} first={k === 0} onPress={() => setOpen(x)}
+              left={ICON[x.type] ? <IconTile name={ICON[x.type][0]} grey={ICON[x.type][1]} /> : undefined}
               title={`${LABEL[x.type] ?? x.type}${x.farmer ? ' · ' + x.farmer : ''}`}
               sub={`${fdY(x.date)} · ${x.supplier}${x.description ? '\n' + x.description : ''}`}
               fig={x.amount != null ? inr(x.amount) : undefined} />
