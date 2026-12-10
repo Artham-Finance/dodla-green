@@ -5,6 +5,7 @@ import rateLimit from '@fastify/rate-limit';
 import { config } from './config.js';
 import type { Db } from './db.js';
 import { HttpError } from './http.js';
+import { activityRoutes } from './routes/activity.js';
 import { attachmentRoutes } from './routes/attachments.js';
 import { authRoutes } from './routes/auth.js';
 import { booksRoutes } from './routes/books.js';
@@ -43,5 +44,6 @@ export async function buildApp(db: Db, opts: { logger?: boolean; loginLimitPerMi
   farmerRoutes(app, db);
   booksRoutes(app, db);
   attachmentRoutes(app, db);
+  activityRoutes(app, db);
   return app;
 }

@@ -1,7 +1,8 @@
 // Signed in: the prototype's phone shell on every platform.
 // - top bar (components/app-header.tsx)
 // - bottom bar with two tabs (.fnav): Home · Ledger for master suppliers,
-//   Home · Reports for Dodla staff (HANDOFF: 27 and 30 Nov)
+//   Home · Activity · Reports for Dodla staff (HANDOFF: 27 and 30 Nov;
+//   Recent activity added 10 Dec)
 // - the round + button with the sheet of add actions (suppliers, .fab)
 // Every other screen is a hidden route; the bar highlights the tab it
 // belongs to, as the prototype does.
@@ -20,7 +21,7 @@ import { useI18n } from '@/lib/i18n';
 import { can } from '@/lib/perm';
 
 // routes that are not tabs (they open from a tab)
-const HIDDEN = ['ledger', 'reports', 'suppliers', 'approvals', 'account', 'profile', 'buys'];
+const HIDDEN = ['ledger', 'activity', 'reports', 'suppliers', 'approvals', 'account', 'profile', 'buys'];
 
 export default function AppLayout() {
   const { me, signOut } = useSession();
@@ -31,7 +32,7 @@ export default function AppLayout() {
       <Tabs backBehavior="history" tabBar={() => (staff || me?.status === 'Active' || me?.status === 'Suspended' ? <TabBar staff={staff} /> : null)} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.bg } }}>
         <Tabs.Screen name="index" />
         {/* not href: null — in expo-router 58 that also redirects visits to the
-            route back to the first tab. The custom bar only shows two tabs. */}
+            route back to the first tab. The custom bar only shows its own tabs. */}
         {HIDDEN.map(n => <Tabs.Screen key={n} name={n} />)}
       </Tabs>
       {!staff ? <Fab active={me?.status === 'Active'} /> : null}
@@ -44,7 +45,7 @@ export default function AppLayout() {
 // on Home), although the form routes live under /ledger.
 const FORMS = /^\/ledger\/(farmer-new|pay|buy|repay|invoice|own-expense)$/;
 function tabOf(path: string, staff: boolean, from?: string): string {
-  if (staff) return /^\/(reports|suppliers)/.test(path) ? 'reports' : 'home';
+  if (staff) return /^\/activity/.test(path) ? 'activity' : /^\/(reports|suppliers)/.test(path) ? 'reports' : 'home';
   if (FORMS.test(path) && from === 'home') return 'home';
   return /^\/ledger/.test(path) ? 'ledger' : 'home';
 }
@@ -56,7 +57,7 @@ function TabBar({ staff }: { staff: boolean }) {
   const { from } = useGlobalSearchParams<{ from?: string }>();
   const cur = tabOf(path, staff, from);
   const tabs: [string, string, IconName, Href][] = staff
-    ? [['home', 'Home', 'home', '/'], ['reports', 'Reports', 'ledger', '/reports']]
+    ? [['home', 'Home', 'home', '/'], ['activity', 'Activity', 'activity', '/activity'], ['reports', 'Reports', 'ledger', '/reports']]
     : [['home', t('Home'), 'home', '/'], ['ledger', t('Ledger'), 'ledger', '/ledger']];
   return (
     <View style={[s.nav, { paddingBottom: 6 + insets.bottom }]} accessibilityRole="tablist">

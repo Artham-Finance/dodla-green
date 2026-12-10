@@ -66,7 +66,7 @@ export function DocThumb({ doc }: { doc: Doc }) {
 // Photos attached to a record (invoice copy, payment proof): shown like the
 // prototype's .thumb, full width; tap for full screen.
 type Att = { id: number; mime: string };
-export function Attachments({ type, id, label }: { type: 'invoice' | 'fund' | 'supplier_repayment'; id: number; label: string }) {
+export function Attachments({ type, id, label }: { type: 'farmer' | 'advance' | 'payment' | 'purchase' | 'own_expense' | 'invoice' | 'fund' | 'supplier_repayment'; id: number; label: string }) {
   const { data } = useLoad<Att[]>(`/attachments/${type}/${id}`);
   if (!data?.length) return null;
   return <>{data.map(a => <AttImage key={a.id} a={a} label={label} />)}</>;
