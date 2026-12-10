@@ -56,7 +56,7 @@ html[lang=ta] .bal .split.s3 span,html[lang=ml] .bal .split.s3 span{font-size:11
 /* Dodla staff on a phone */
 body.dmob .ws.mws{padding-bottom:96px;display:flex;flex-direction:column;gap:14px}
 body.dmob .dlmenu{display:none}
-.dnav .in{grid-template-columns:repeat(2,1fr)!important;max-width:520px}
+.dnav .in{grid-template-columns:repeat(3,1fr)!important;max-width:520px}
 /* phone layout on a wide window (?view=phone): keep it phone-width and centred */
 body.dforce .top-in,body.dforce .ws.mws{max-width:480px}
 body.dforce .ws.mws{margin:0 auto}

@@ -228,7 +228,7 @@ function renderShell() {
   if (MOB()) { tb.hidden = true; $('#topExtra').innerHTML = (can('master') ? `<button class="bell hbtn" data-act="settings" aria-label="Settings" title="Settings">${ico('gear', 20)}</button>` : '') + out; return; }
   tb.hidden = false;
   // three sections only: every other report opens from Reports (or from a number on the Overview)
-  const tabs = [['overview', 'Overview'], ['funds', 'Funds position'], ['reports', 'Reports']];
+  const tabs = [['overview', 'Overview'], ['funds', 'Funds position'], ['activity', 'Recent activity'], ['reports', 'Reports']];
   const on = k => k === 'reports' ? REPORT_VIEWS.includes(S.mv) : S.mv === k;
   $('#tabs').innerHTML = tabs.map(([k, l]) => `<button data-act="tab" data-v="${k}" ${on(k) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
 }
@@ -246,7 +246,7 @@ function render() {
   document.documentElement.lang = s && s.type === 'sup' ? S.lang : 'en';
   if (!s) { renderLogin(); return; }
   if (s.type === 'dodla' && ['users', 'masters'].includes(S.mv) && !can('master')) S.mv = 'overview';
-  const VIEWS = { overview: mOverview, funds: mFunds, reports: mReports, suppliers: mSuppliers, farmers: mFarmers, review: mReview, invoices: mInvoices, procurement: mProcurement, purchases: mPurchases, ledgers: mLedgers, users: mUsers, masters: mMasters, approvals: mApprovals, supM: mSupPage, supKyc: mSupKyc, supLst: mSupList, supMon: mSupMonth };
+  const VIEWS = { overview: mOverview, funds: mFunds, reports: mReports, suppliers: mSuppliers, farmers: mFarmers, review: mReview, invoices: mInvoices, procurement: mProcurement, purchases: mPurchases, ledgers: mLedgers, users: mUsers, masters: mMasters, approvals: mApprovals, supM: mSupPage, supKyc: mSupKyc, supLst: mSupList, supMon: mSupMonth, activity: mActivity };
   if (s.type === 'dodla' && !VIEWS[S.mv]) S.mv = 'overview';
   renderShell();
   const app = $('#app');

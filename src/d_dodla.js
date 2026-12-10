@@ -515,7 +515,7 @@ function mReportsM() {
   const R = [['suppliers', 'users', 'Master suppliers'], ['funds', 'cash', 'Funds position'], ['procurement', 'box', 'Supply by month'], ['invoices', 'fileinv', 'Supplies and invoices']];
   return `<div class="mhead"><div><h2>Reports</h2></div></div><section class="mcard">${R.map(([v, i, l]) => `<button class="mrow" data-act="tab" data-v="${v}" ${v === 'invoices' ? 'data-inv="all"' : ''}><span class="ml"><span class="mic">${ico(i, 18, 1.8)}</span>${l}</span>${ico('chevr', 16)}</button>`).join('')}</section>`;
 }
-const mNav = () => { const rep = S.mv === 'reports' || S.mv === 'funds' || S.mv === 'supM' || S.mv === 'supKyc' || S.mv === 'supLst' || S.mv === 'supMon' || REPORT_VIEWS.includes(S.mv), on = k => k === 'reports' ? rep : !rep; return `<nav class="fnav dnav" aria-label="Main"><div class="in">${[['overview', 'home', 'Home'], ['reports', 'ledger', 'Reports']].map(([v, i, l]) => `<button data-act="tab" data-v="${v}" ${on(v) ? 'aria-current="page"' : ''}>${ico(i, 22)}${l}</button>`).join('')}</div></nav>`; };
+const mNav = () => { const rep = S.mv === 'reports' || S.mv === 'funds' || S.mv === 'supM' || S.mv === 'supKyc' || S.mv === 'supLst' || S.mv === 'supMon' || REPORT_VIEWS.includes(S.mv), act = S.mv === 'activity', on = k => k === 'reports' ? rep : k === 'activity' ? act : !rep && !act; return `<nav class="fnav dnav" aria-label="Main"><div class="in">${[['overview', 'home', 'Home'], ['activity', 'activity', 'Activity'], ['reports', 'ledger', 'Reports']].map(([v, i, l]) => `<button data-act="tab" data-v="${v}" ${on(v) ? 'aria-current="page"' : ''}>${ico(i, 22)}${l}</button>`).join('')}</div></nav>`; };
 
 /* ---------- report pages on a phone: a title, at most two pickers, and one row per item (tap for details) ---------- */
 const mPick = (key, opts, label) => `<select class="inp" data-filt="${key}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${v}" ${String(key.split('.').reduce((o, k) => o[k], S)) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
@@ -676,4 +676,70 @@ function mSupList() {
 function dwFundRow(id) {
   const f = DB.funds.find(x => x.id === id); if (!f) return; DWS = null;
   openDw(`${dwHead((f.kind === 'advance' ? 'Funds sent' : 'Settlement paid') + ' · ' + inr(f.amount), esc(sup(f.supId).name) + ' · ' + fd(f.date))}${kv([['UTR', '<span class="mono">' + esc(f.utr) + '</span>'], f.purpose ? ['Purpose', esc(f.purpose)] : null, f.acct ? ['Paid from', esc(f.acct)] : null, f.remarks ? ['Remarks', esc(f.remarks)] : null, ['Recorded by', esc(f.by || '—')]])}`);
+}
+
+/* ---------- Recent activity: every entry master suppliers record, newest first (10 Dec 2026) ---------- */
+// Each record is stored once in its own list; this only gathers them, so new entries show here automatically.
+const ACT_TYPES = [['farmer', 'Farmer added'], ['pay', 'Payment to farmer'], ['buy', 'Purchase from farmer'], ['fund', 'Funds received from Dodla'], ['own', 'Own expenses'], ['frep', 'Repayment by farmer'], ['srep', 'Repayment to Dodla'], ['inv', 'Invoice to Dodla'], ['plan', 'Supply plan']];
+const ACT_LABEL = Object.fromEntries(ACT_TYPES);
+function actEntries() {
+  const E = [], add = (k, x, o) => E.push({ k, id: x.id, supId: x.supId, farmerId: x.farmerId || '', date: x.date, ts: x.ts || 0, amount: null, ...o });
+  DB.farmers.forEach(f => add('farmer', f, { date: f.joined, act: 'mfarmer', desc: `${f.code} · ${f.mobile}${f.city || f.village ? ' · ' + [f.village, f.city].filter(Boolean).join(', ') : ''}` }));
+  DB.fadv.forEach(x => add('pay', x, { amount: x.amount, act: 'actdw', kind: 'fadv', desc: 'Advance · ' + x.mode + (x.purpose ? ' · ' + x.purpose : '') }));
+  DB.fpay.forEach(x => add('pay', x, { amount: x.amount, act: 'actdw', kind: 'fpay', desc: 'Against items supplied · ' + x.mode }));
+  DB.fsup.forEach(x => add('buy', x, { amount: x.value, act: 'mfsup', desc: qty(x.kg) + ' · ' + matsEn(x) + (x.ewb ? ' · EWB ' + x.ewb : '') }));
+  DB.funds.forEach(x => add('fund', x, { amount: x.amount, act: 'fundrow', desc: (x.kind === 'advance' ? 'Funds sent (advance)' : 'Settlement paid') + (x.utr ? ' · UTR ' + x.utr : '') }));
+  (DB.sexp || []).forEach(x => add('own', x, { amount: x.amount, act: 'actdw', kind: 'sexp', desc: scat(x.cat).en + ' · ' + x.status }));
+  DB.frep.forEach(x => add('frep', x, { amount: x.amount, act: 'actdw', kind: 'frep', desc: 'Advance repaid · ' + x.mode }));
+  DB.srep.forEach(x => add('srep', x, { amount: x.amount, act: 'msrep', desc: x.mode + ' · ' + (x.status === 'Submitted' ? 'Waiting for approval' : x.status) }));
+  DB.invoices.forEach(x => add('inv', x, { amount: x.total, act: 'minv', desc: x.invNo + ' · ' + qty(x.kg) + ' ' + matsEn(x) + ' · ' + x.status }));
+  DB.plans.forEach(x => add('plan', x, { date: x.month + '-01', act: 'actdw', kind: 'plan', desc: mmy(x.month) + ' · ' + mat(x.material).en + ' · ' + qty(x.kg) }));
+  // newest first: by date, then by when it was recorded
+  return E.filter(e => sup(e.supId)).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts);
+}
+const actFiltered = () => actEntries().filter(e => (!S.raSup || e.supId === S.raSup) && (!S.raType || e.k === S.raType));
+const actSupOpts = () => [['', 'All master suppliers'], ...DB.suppliers.filter(x => x.status !== 'Pending' && x.status !== 'Rejected').map(x => [x.id, esc(x.name)])];
+const actTypeOpts = () => [['', 'All transactions'], ...ACT_TYPES];
+const actPick = (key, opts, label) => `<select class="sel" data-filt="${key}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${v}" ${(S[key] || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+const actAttrs = e => `data-act="${e.act}" data-id="${e.id}"${e.kind ? ` data-k="${e.kind}"` : ''}`;
+const actWhen = e => e.ts ? 'Recorded ' + fdt(e.ts) : '';
+function mActivity() {
+  const all = actFiltered(), n = S.raN || 100, list = all.slice(0, n);
+  const more = all.length > n ? `<button class="btn block" data-act="actMore">Show ${Math.min(100, all.length - n)} more · ${all.length - n} not shown</button>` : '';
+  const ctl = `${actPick('raSup', actSupOpts(), 'Master supplier')}${actPick('raType', actTypeOpts(), 'Transaction type')}`;
+  const sub = `${plural(all.length, 'entry', 'entries')}${S.raSup ? ' · ' + esc(sup(S.raSup).name) : ' · all master suppliers'}`;
+  if (MOB()) return `<div class="mhead"><div><h2>Recent activity</h2><p>${sub}</p></div></div><div class="mctl">${ctl}</div>
+    <section class="mcard">${list.length ? list.map(e => mRow(actAttrs(e), `${ACT_LABEL[e.k]}${e.farmerId && farmer(e.farmerId) ? ' · ' + esc(farmer(e.farmerId).name) : ''}`, `${fdY(e.date)} · ${esc(sup(e.supId).trade)}<br>${esc(e.desc)}`, e.amount != null ? inr(e.amount) : '')).join('') : '<div class="empty">No activity matches.</div>'}</section>${more}`;
+  return `<div class="pagehead"><div><h2>Recent activity</h2><p>Everything master suppliers record, newest first. Click an entry for its full details.</p></div></div>
+  <div class="btnrow" style="align-items:center">${ctl}<span class="sub">${sub}</span></div>
+  <section class="card"><div class="tablewrap"><table><thead><tr><th>Date</th><th>Master supplier</th><th>Transaction type</th><th>Farmer</th><th class="r">Amount</th><th>Description</th></tr></thead><tbody>
+  ${list.map(e => `<tr class="click" ${actAttrs(e)} tabindex="0"><td>${fd(e.date)}${e.ts ? `<div class="sub">${actWhen(e)}</div>` : ''}</td><td>${esc(sup(e.supId).trade)}<div class="sub">${esc(sup(e.supId).code)}</div></td><td>${ACT_LABEL[e.k]}</td><td class="nm">${e.farmerId && farmer(e.farmerId) ? esc(farmer(e.farmerId).name) + `<div class="sub">${esc(farmer(e.farmerId).code)}</div>` : '<span class="sub">—</span>'}</td><td class="r">${e.amount != null ? inr(e.amount) : '<span class="sub">—</span>'}</td><td class="small">${esc(e.desc)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No activity matches.</td></tr>'}
+  </tbody></table></div></section>${more}`;
+}
+// full details for the entries that have no detail sheet of their own in the staff app
+function dwAct(kind, id) {
+  const L = { fadv: DB.fadv, fpay: DB.fpay, frep: DB.frep, sexp: DB.sexp || [], plan: DB.plans }[kind], x = L && L.find(y => y.id === id); if (!x) return;
+  const s = sup(x.supId), f = x.farmerId && farmer(x.farmerId); DWS = null;
+  const supLink = `<button class="linkbtn" data-act="msup" data-id="${s.id}">${esc(s.name)} ›</button>`;
+  const farmLink = f ? ['Farmer', `<button class="linkbtn" data-act="mfarmer" data-id="${f.id}">${esc(f.name)} · ${esc(f.code)} ›</button>`] : null;
+  const rec = x.ts ? ['Recorded', esc(x.by || s.contact || s.name) + ' · ' + fdt(x.ts)] : null;
+  const pic = (src, a, b, c) => src ? `<img class="thumb" alt="${a}" data-act="imgsrc" src="${imgSrc(src, a.toUpperCase(), b, c)}">` : '';
+  const edits = advEdits(x).map(e => `<div class="editlog"><b>Edited</b> by ${esc(e.by)} · ${fdt(e.at)}: ${inr(e.from)} → ${inr(e.to)}${e.fromDate !== e.toDate ? ' · date ' + fd(e.fromDate) + ' → ' + fd(e.toDate) : ''}${e.fromMode !== e.toMode ? ' · mode ' + esc(e.fromMode) + ' → ' + esc(e.toMode) : ''} · “${esc(e.note)}”</div>`).join('');
+  let head, rows;
+  if (kind === 'fadv' || kind === 'fpay') {
+    head = 'Payment to farmer · ' + inr(x.amount);
+    rows = [farmLink, ['Payment date', fd(x.date)], ['Amount', inr(x.amount)], ['Paid as', kind === 'fadv' ? 'Advance (from Dodla funds)' : 'Against items supplied'], ['Payment mode', esc(x.mode || '—')], x.utr ? ['UTR', '<span class="mono">' + esc(x.utr) + '</span>'] : null, x.purpose ? ['Purpose', esc(x.purpose)] : null, x.season ? ['Season', esc(x.season)] : null, ['Remarks', esc(x.remarks || '—')], rec];
+  } else if (kind === 'frep') {
+    head = 'Repayment by farmer · ' + inr(x.amount);
+    rows = [farmLink, ['Date', fd(x.date)], ['Amount', inr(x.amount)], ['Payment mode', esc(x.mode || '—')], ['Remarks', esc(x.remarks || '—')], rec];
+  } else if (kind === 'sexp') {
+    head = 'Own expense · ' + inr(x.amount);
+    rows = [['Category', esc(scat(x.cat).en)], ['Date', fd(x.date)], ['Amount', inr(x.amount)], ['Payment mode', esc(x.mode || '—')], ['Description', esc(x.remarks || '—')], ['Status', chip(x.status)], x.note ? ['Dodla’s note', esc(x.note)] : null, rec];
+  } else {
+    head = 'Supply plan · ' + mmy(x.month);
+    rows = [['Month', mmy(x.month)], ['Material', esc(mat(x.material).en)], ['Planned quantity', qty(x.kg)], ['Note', esc(x.note || '—')], x.ts ? ['Last updated', fdt(x.ts)] : null];
+  }
+  openDw(`${dwHead(head, supLink + (x.date ? ' · ' + fd(x.date) : ''))}${kv(rows)}${edits}
+  ${pic(x.proof, 'Payment proof', x.mode || '', inr(x.amount || 0))}${pic(x.photo, 'Bill', scat(x.cat || '').en, inr(x.amount || 0))}
+  ${x.hist && x.hist.length ? `<section class="card"><div class="card-h"><h3>History</h3></div>${histList(x.hist)}</section>` : ''}`);
 }

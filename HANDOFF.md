@@ -638,3 +638,12 @@ node src/keys.js check
   - passwords are stored in plain text in `localStorage`
   - there is no server, so nothing is shared between devices
   - OCR runs in the browser
+
+## Dodla staff app: Recent activity tab (10 Dec 2026)
+
+- **Where:** a new tab in the staff app. Web: Overview · Funds position · **Recent activity** · Reports. Phone: Home · **Activity** · Reports (the phone bar now has three columns). Every staff role sees it; it is read-only.
+- **What it lists** (`actEntries()` in `d_dodla.js`): every record master suppliers make, gathered from the stored lists, so new entries appear automatically. Sorted by date, then by when it was recorded (`ts`).
+  - Farmer added (`DB.farmers`, by `joined`), Payment to farmer (`fadv` advances and `fpay` payments against supply), Purchase from farmer (`fsup`), Funds received from Dodla (`funds`), Own expenses (`sexp`: old records only, since suppliers can no longer add them), Repayment by farmer (`frep`), Repayment to Dodla (`srep`), Invoice to Dodla (`invoices`) and Supply plan (`plans`).
+- **Filters:** Master supplier (`S.raSup`) and Transaction type (`S.raType`); they work together. The list shows 100 entries, with "Show more" in steps of 100 (`S.raN`).
+- **Columns (web):** Date (plus "Recorded …" time) · Master supplier · Transaction type · Farmer · Amount · Description. Phone: one row per entry.
+- **Drill-down:** clicking an entry opens its full sheet. Existing sheets are reused: `dwFarmer`, `dwFsup`, `dwFundRow`, `dwSrep`, `dwInv`. A new `dwAct(kind, id)` covers advances, payments against supply, farmer repayments, own expenses and supply plans, showing every stored field, proof or bill images, edits and history.

@@ -104,6 +104,8 @@ document.addEventListener('click', ev => {
     case 'supToPage': S.mv = 'supM'; render(); window.scrollTo(0, 0); break;
     case 'supMon': S.supMon = a.dataset.m; S.mv = 'supMon'; render(); window.scrollTo(0, 0); break;
     case 'fundrow': dwFundRow(id); break;
+    case 'actdw': dwAct(a.dataset.k, id); break;
+    case 'actMore': S.raN = (S.raN || 100) + 100; render(); break;
     case 'supPend': S.supV = 'inv'; render(); break;
     case 'mfarmer': dwFarmer(id); break;
     case 'mfexp': dwExpGeneric('f', id); break;
@@ -129,7 +131,7 @@ document.addEventListener('change', ev => {
   else if (a.id === 'frState') { const c = $('#frCity'); if (c) c.innerHTML = cityOpts(a.value, ''); }
   else if (a.id === 'pmF') { S.pmF = a.value; render(); }
   else if (a.id === 'mmK') { S.mmK = a.value; render(); }
-  else if (a.dataset && a.dataset.filt) { const ks = a.dataset.filt.split('.'), last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = a.value; render(); }
+  else if (a.dataset && a.dataset.filt) { if (a.dataset.filt === 'raSup' || a.dataset.filt === 'raType') S.raN = 100; const ks = a.dataset.filt.split('.'), last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = a.value; render(); }
   else if (a.id === 'dwSup' && $('#fundInfo')) { $('#fundInfo').innerHTML = fundInfo(a.value); const f = $('#mFund'); if (f && f.dataset.kind === 'settlement') { const n2 = settle(a.value).net; $('#mfAmt').value = n2 > 0 ? Math.round(n2) : ''; } }
   else if (a.id === 'dwFarmer') { supPreview(); const ri = $('#repInfo'); if (ri && a.value) { const o = fled(a.value).outstanding; ri.hidden = false; ri.textContent = t('Advance outstanding: {a}', { a: inr(o) }); const am = $('#srAmt'); if (am) am.value = o || ''; } const pi = $('#payInfo'); if (pi && a.value) { const p = fled(a.value).payable; pi.hidden = false; pi.textContent = payDueTxt(a.value); pi.className = 'scanstat ' + (p ? 'warn' : ''); $('#spAmt').value = p || ''; payPreview(); } }
   else if (a.dataset && a.dataset.act === 'userRole' && can('master')) { const u = DB.users.find(x => x.id === a.dataset.id); u.role = a.value; save(u.name + ' is now ' + ROLES[u.role]); }
