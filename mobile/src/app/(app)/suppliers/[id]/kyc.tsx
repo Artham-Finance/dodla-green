@@ -14,7 +14,7 @@ import { useSession } from '@/ctx';
 import { api } from '@/lib/api';
 import { notify } from '@/lib/notify';
 import { can } from '@/lib/perm';
-import { mobileText, type SupplierDetail, type SupplierStatus } from '@/lib/types';
+import { mobileText, type SupplierDetail, type SupplierStatus, type Team } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
 
 // What a decide role may do from each status (backend TRANSITIONS).
@@ -31,6 +31,7 @@ export default function SupplierKyc() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { me, token } = useSession();
   const { data: s, error, loading, reload, setData } = useLoad<SupplierDetail>(`/suppliers/${id}`);
+  const team = useLoad<Team>(`/suppliers/${id}/team`);
   const [note, setNote] = useState(''), [pw, setPw] = useState('');
   const [busy, setBusy] = useState(''), [err, setErr] = useState(''), [pwErr, setPwErr] = useState('');
   if (!s) return <Screen>{error ? <ErrorBox>{error}</ErrorBox> : <Loading />}</Screen>;
@@ -96,6 +97,16 @@ export default function SupplierKyc() {
           <ErrorBox>{err}</ErrorBox>
         </Card>
       ) : null}
+
+      <MCard title="Sub-users" style={{ paddingBottom: 8 }}>
+        <T size={13.5} color={C.muted}>{`Up to ${team.data?.max ?? 3} people the master supplier lets sign in for the business. Their entries show in this supplier's books, with their name. The supplier's main login manages them.`}</T>
+        {!team.data ? null : team.data.users.length === 0 ? <Empty>None added.</Empty> : team.data.users.map(u => (
+          <View key={u.id} style={{ paddingTop: 8, opacity: u.active ? 1 : 0.6 }}>
+            <T w={700} size={15}>{u.name}{u.job ? <T size={13} color={C.muted}>  ·  {u.job}</T> : null}{u.active ? null : <T size={13} color={C.bad}>  ·  switched off</T>}</T>
+            <T size={13} color={C.muted}>User ID <T mono size={13} color={C.ink}>{u.login}</T>{u.mobile ? ` · ${mobileText(u.mobile)}` : ''}{u.lastSeenAt ? ` · last used ${fd(u.lastSeenAt.slice(0, 10))}` : ' · not used yet'}</T>
+          </View>
+        ))}
+      </MCard>
 
       <MCard title="KYC documents" style={{ paddingBottom: 12 }}>
         {s.documents === null ? <T size={13.5} color={C.muted}>Your role cannot see KYC documents.</T>

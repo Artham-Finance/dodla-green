@@ -28,7 +28,7 @@ export function userRoutes(app: FastifyInstance, db: Db) {
     if (!p.success) return bad(reply, 400, firstIssue(p.error));
     const { name, login, role, password } = p.data;
     const taken = (await db.query(
-      `select 1 from staff_users where lower(login) = $1 union all select 1 from suppliers where lower(login) = $1 limit 1`, [login])).rowCount;
+      `select 1 from staff_users where lower(login) = $1 union all select 1 from suppliers where lower(login) = $1 union all select 1 from supplier_users where lower(login) = $1 limit 1`, [login])).rowCount;
     if (taken) return bad(reply, 409, 'That user ID is already taken.');
     const u = (await db.query(
       `insert into staff_users (name, login, role, password_hash) values ($1, $2, $3, $4) returning id, name, login, role, active`,

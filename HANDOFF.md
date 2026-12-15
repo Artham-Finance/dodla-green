@@ -639,6 +639,15 @@ node src/keys.js check
   - there is no server, so nothing is shared between devices
   - OCR runs in the browser
 
+## Master supplier team: 1 main login + 3 sub-users (15 Dec 2026, client)
+
+- Each master supplier keeps its main login (the owner's, still on `suppliers`) and may add up to **3 active sub-users** (accountant, yard manager, store keeper …) in `supplier_users` (migration `005`). The limit is enforced in the database by a trigger; switched-off users do not count, so a leaver can be replaced.
+- A sub-user signs in on the Master supplier tab with their own user ID or mobile. Their session (`sessions.kind = 'supplier_user'`) resolves to the **master supplier's id**, so every route, balance, report and Home figure works unchanged; `/me` adds `owner`, `userId`, `userName`, `job`.
+- Each record's `by_name` is the person who entered it (the main login: the contact name, as before). Recent activity returns it as `by` and filters on it (`?by=`).
+- Sub-users can do everything the main login does with transactions. Only the main login manages the team (`/me/team`: add, rename, switch off/on, change password; switching off or changing a password signs them out everywhere), sees **Team activity** (`/activity`, its own entries only) and adds KYC documents.
+- App: My profile → My team / Team activity (main login); "Signed in as" for sub-users; Home greets the person signed in. Staff: Recent activity shows "by …"; the supplier KYC page lists sub-users (`/suppliers/:id/team`). User IDs and mobiles are unique across staff, suppliers and sub-users.
+- Tamil text for the new screens was written by us: worth a check by a Tamil speaker.
+
 ## DNP RM: name, "Material", and no invoices to Dodla (10 Dec 2026, client)
 
 - **Name:** the app is **DNP RM** everywhere users see it (app name, sign-in, header, browser title, privacy page, permission prompts; the test build is "DNP RM (Test)"). The app IDs (`app.artham.dodlagreen`), web addresses and server names are unchanged, so installed phones keep updating.

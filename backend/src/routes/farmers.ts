@@ -5,7 +5,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { tx, type Db, type Tx } from '../db.js';
-import { requireAuth } from '../auth.js';
+import { enteredBy, requireAuth } from '../auth.js';
 import { fail, inr, round2, round3, todayIST } from '../http.js';
 import { mobile10 } from '../validate.js';
 import { farmerFor, farmerLedger, farmerRoll, lockActiveSupplier, mySupplierId, supplierBooks } from '../money/books.js';
@@ -120,7 +120,7 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
       return (await c.query(
         `insert into farmers (supplier_id, code, name, mobile, village, city, state, bank_name, bank_acct_last4, bank_ifsc, bank_holder, by_name)
          values ($1, 'FM-' || nextval('farmer_code_seq'), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning *`,
-        [sid, v.name, m, v.village, v.city, v.state, v.bankName, v.bankAccount?.slice(-4) ?? null, v.bankIfsc, v.bankHolder ?? v.name, s.contact || s.name])).rows[0];
+        [sid, v.name, m, v.village, v.city, v.state, v.bankName, v.bankAccount?.slice(-4) ?? null, v.bankIfsc, v.bankHolder ?? v.name, enteredBy(req, s)])).rows[0];
     });
     return reply.code(201).send({ ...farmerView(f), message: { code: '{f} registered as {c}', params: { f: f.name, c: f.code } } });
   });
@@ -171,7 +171,7 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
         if (fundsIn < 1) fail(409, 'No Dodla funds are with you, so you cannot give an advance. Ask Dodla to send funds first.');
         fail(409, 'Only {a} of Dodla funds is with you. The advance part cannot be more than that.', { a: inr(fundsIn) });
       }
-      const by = s.contact || s.name;
+      const by = enteredBy(req, s);
       // the payment is written first so it sorts before the advance on the same date
       const payment = sup ? (await c.query(`insert into farmer_payments (supplier_id, farmer_id, date, amount, mode, remarks, by_name) values ($1,$2,$3,$4,$5,$6,$7) returning id, amount`,
         [sid, id, date, sup, mode, remarks, by])).rows[0] : null;
@@ -200,7 +200,7 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
       const value = round2(lines.reduce((a, l) => a + l.value, 0)), kg = round3(lines.reduce((a, l) => a + l.kg, 0));
       const before = await farmerLedger(c, id), bal = before.outstanding - before.payable, recovered = Math.min(value, Math.max(bal, 0));
       const p = (await c.query(`insert into purchases (supplier_id, farmer_id, date, value, kg, remarks, by_name, scanned) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
-        [sid, id, b.data.date ?? todayIST(), value, kg, b.data.remarks, s.contact || s.name, b.data.scanned])).rows[0];
+        [sid, id, b.data.date ?? todayIST(), value, kg, b.data.remarks, enteredBy(req, s), b.data.scanned])).rows[0];
       for (const l of lines) await c.query(`insert into purchase_lines (purchase_id, material_id, qty, unit, kg, rate, value) values ($1,$2,$3,$4,$5,$6,$7)`, [p.id, l.materialId, l.qty, l.unit, l.kg, l.rate, l.value]);
       return { id: Number(p.id), f, value, kg, recovered: round2(recovered), statement: statementView(await farmerLedger(c, id)) };
     });
@@ -222,7 +222,7 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
       const lines = await linesWithKg(c, b.data.lines, used);
       const value = round2(lines.reduce((a, l) => a + l.value, 0)), kg = round3(lines.reduce((a, l) => a + l.kg, 0));
       await c.query(`update purchases set farmer_id = $2, date = $3, value = $4, kg = $5, remarks = $6, edited_by = $7, edited_at = clock_timestamp() where id = $1`,
-        [id, farmerId, b.data.date ?? p.date, value, kg, b.data.remarks, s.contact || s.name]);
+        [id, farmerId, b.data.date ?? p.date, value, kg, b.data.remarks, enteredBy(req, s)]);
       await c.query('delete from purchase_lines where purchase_id = $1', [id]);
       for (const l of lines) await c.query(`insert into purchase_lines (purchase_id, material_id, qty, unit, kg, rate, value) values ($1,$2,$3,$4,$5,$6,$7)`, [id, l.materialId, l.qty, l.unit, l.kg, l.rate, l.value]);
       return { id, value, kg, statement: statementView(await farmerLedger(c, farmerId)) };
@@ -244,7 +244,7 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
         fail(409, 'This farmer has no advance outstanding.');
       }
       const x = (await c.query(`insert into farmer_repayments (supplier_id, farmer_id, date, amount, mode, remarks, by_name) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-        [sid, id, b.data.date ?? todayIST(), b.data.amount, b.data.mode, b.data.remarks, s.contact || s.name])).rows[0];
+        [sid, id, b.data.date ?? todayIST(), b.data.amount, b.data.mode, b.data.remarks, enteredBy(req, s)])).rows[0];
       return { id: Number(x.id), f, statement: statementView(await farmerLedger(c, id)) };
     });
     return reply.code(201).send({ id: r.id, statement: r.statement, message: { code: '{a} repaid by {f}', params: { a: inr(b.data.amount), f: r.f.name } } });
@@ -281,7 +281,7 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
           }
         }
         await c.query(`insert into entry_edits (entry_kind, entry_id, by_name, from_amount, to_amount, from_date, to_date, from_mode, to_mode, note) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-          [kind, id, s.contact || s.name, x.amount, amount, x.date, date, x.mode, mode, b.data.why]);
+          [kind, id, enteredBy(req, s), x.amount, amount, x.date, date, x.mode, mode, b.data.why]);
         await c.query(`update ${table} set amount = $2, date = $3, mode = $4 where id = $1`, [id, amount, date, mode]);
         return {
           id, amount, date, mode, statement: statementView(await farmerLedger(c, Number(x.farmer_id))),

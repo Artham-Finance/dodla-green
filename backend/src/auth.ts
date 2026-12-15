@@ -4,6 +4,8 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db.js';
 
 export type Kind = 'staff' | 'supplier';
+// a session's subject: a staff member, a supplier's main login, or a sub-user
+export type SessionKind = Kind | 'supplier_user';
 export type Device = 'phone' | 'computer';
 export type Role = 'admin' | 'management' | 'accounts';
 
@@ -14,6 +16,12 @@ export interface Principal {
   login: string;
   role?: Role;            // staff only
   status?: string;        // supplier only
+  // suppliers only: who of the master supplier's people is signed in. `id`
+  // stays the master supplier's, so every record lands in its books.
+  owner?: boolean;        // the main login
+  userId?: number;        // a sub-user's own id (main login: none)
+  userName?: string;      // the person, for "Entered by"
+  job?: string | null;    // a sub-user's job, e.g. Accountant
 }
 
 const BCRYPT_ROUNDS = 12;
@@ -30,7 +38,7 @@ export function nextMidnightIST(now = new Date()): Date {
   return new Date(local.getTime() - IST);
 }
 
-export async function createSession(db: Db, kind: Kind, subjectId: number, device: Device) {
+export async function createSession(db: Db, kind: SessionKind, subjectId: number, device: Device) {
   const token = crypto.randomBytes(32).toString('base64url');
   const expiresAt = device === 'computer' ? nextMidnightIST() : null;
   await db.query(
@@ -61,10 +69,23 @@ export async function principalFor(db: Db, token: string): Promise<Principal | n
     if (!u || !u.active) return null;
     return { kind: 'staff', id: Number(u.id), name: u.name, login: u.login, role: u.role };
   }
-  const x = (await db.query('select id, name, login, status from suppliers where id = $1', [s.subject_id])).rows[0];
+  if (s.kind === 'supplier_user') {
+    const u = (await db.query(
+      `select u.id, u.name, u.job, u.login, u.active, s.id as supplier_id, s.name as supplier, s.status
+         from supplier_users u join suppliers s on s.id = u.supplier_id where u.id = $1`, [s.subject_id])).rows[0];
+    if (!u || !u.active) return null;
+    return { kind: 'supplier', id: Number(u.supplier_id), name: u.supplier, login: u.login, status: u.status,
+      owner: false, userId: Number(u.id), userName: u.name, job: u.job };
+  }
+  const x = (await db.query('select id, name, contact, login, status from suppliers where id = $1', [s.subject_id])).rows[0];
   if (!x) return null;
-  return { kind: 'supplier', id: Number(x.id), name: x.name, login: x.login, status: x.status };
+  return { kind: 'supplier', id: Number(x.id), name: x.name, login: x.login, status: x.status, owner: true, userName: x.contact || x.name };
 }
+
+// The name saved as "Entered by" on a supplier's record: the sub-user who
+// entered it, or for the main login the supplier's contact person (as before).
+export const enteredBy = (req: FastifyRequest, s: { contact?: string | null; name: string }) =>
+  req.principal?.owner === false && req.principal.userName ? req.principal.userName : (s.contact || s.name);
 
 declare module 'fastify' {
   interface FastifyRequest { principal?: Principal }

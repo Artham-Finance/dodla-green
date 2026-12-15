@@ -24,7 +24,7 @@ export default function Home() {
 
 // ── master supplier ────────────────────────────────────────────────────────
 function SupplierHome() {
-  const { token, refresh } = useSession();
+  const { me, token, refresh } = useSession();
   const { t } = useI18n();
   const { data: s, error, loading, reload } = useLoad<SupplierDetail>('/me/supplier');
   const [busy, setBusy] = useState<DocType | null>(null);
@@ -40,7 +40,7 @@ function SupplierHome() {
     finally { setBusy(null); }
   };
 
-  const docsCard = s.status === 'Pending' && have.size < DOC_TYPES.length ? (
+  const docsCard = me?.owner !== false && s.status === 'Pending' && have.size < DOC_TYPES.length ? (
     <Card title={t('Your documents')}>
       <Muted small>{t('{n} of {m} added. Dodla checks these before approving you.', { n: have.size, m: DOC_TYPES.length })}</Muted>
       {DOC_TYPES.map(d => <PhotoSlot key={d} title={t(d)} done={have.has(d)} busy={busy !== null} onPicked={u => add(d, u)} />)}
@@ -57,7 +57,7 @@ function SupplierHome() {
       {/* the name and code open My profile (› hint) */}
       <Pressable onPress={() => router.push('/profile')} accessibilityRole="link" accessibilityHint={t('My profile')} style={st.hello}>
         <View style={{ flex: 1 }}>
-          <T display w={700} size={24} role="header">{t('Hello')}, {firstName((s.contact || s.name).replace(/^[A-Z]\.\s*/, ''))}</T>
+          <T display w={700} size={24} role="header">{t('Hello')}, {firstName((me?.owner === false && me.userName ? me.userName : s.contact || s.name).replace(/^[A-Z]\.\s*/, ''))}</T>
           <T size={14} color={C.muted} style={{ marginTop: 2 }}>{s.name} · {s.code}</T>
         </View>
         <Chev size={22} />

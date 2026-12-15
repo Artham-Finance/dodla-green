@@ -36,10 +36,14 @@ before(async () => {
 after(async () => { await ctx.app.close(); await ctx.db.end(); });
 
 describe('activity list', () => {
-  test('staff only', async () => {
-    assert.equal((await call(ctx, 'GET', '/activity', A.token)).statusCode, 403);
+  test('staff see every supplier; a supplier\'s main login only its own', async () => {
     assert.equal((await call(ctx, 'GET', '/activity')).statusCode, 401);
-    assert.equal((await call(ctx, 'GET', '/activity/farmer/1', A.token)).statusCode, 403);
+    const mine = ok(await call(ctx, 'GET', `/activity?supplierId=${B.id}`, A.token));
+    assert.equal(mine.total, 7); assert.ok(mine.items.every((x: any) => x.supplierId === A.id));
+    assert.ok(mine.items.every((x: any) => x.by), 'entered by');
+    const bFarmer = (await feed(`?supplierId=${B.id}`)).items[0];
+    assert.equal((await call(ctx, 'GET', `/activity/farmer/${bFarmer.id}`, A.token)).statusCode, 404);
+    assert.equal((await call(ctx, 'GET', `/activity/farmer/${bFarmer.id}`, B.token)).statusCode, 200);
   });
 
   test('every kind of entry, newest first, with supplier and farmer names', async () => {

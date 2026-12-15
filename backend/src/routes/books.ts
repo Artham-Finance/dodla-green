@@ -5,7 +5,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { tx, type Db, type Tx } from '../db.js';
-import { requireAuth } from '../auth.js';
+import { enteredBy, requireAuth } from '../auth.js';
 import { fail, inr, round2, round3, todayIST } from '../http.js';
 import { can, staffOnly } from '../perm.js';
 import { farmerRoll, lockActiveSupplier, lockSupplier, mySupplierId, supplierBooks } from '../money/books.js';
@@ -84,7 +84,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
       const cat = (await c.query(`select en, active from categories where kind = 'supplier' and id = $1`, [b.data.categoryId])).rows[0];
       if (!cat || !cat.active) fail(400, 'Choose the category.');
       const x = (await c.query(`insert into own_expenses (supplier_id, category_id, date, amount, mode, remarks, by_name) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-        [sid, b.data.categoryId, b.data.date ?? todayIST(), b.data.amount, b.data.mode, b.data.remarks, s.contact || s.name])).rows[0];
+        [sid, b.data.categoryId, b.data.date ?? todayIST(), b.data.amount, b.data.mode, b.data.remarks, enteredBy(req, s)])).rows[0];
       return { id: Number(x.id), category: cat.en };
     });
     return reply.code(201).send({ id: r.id, message: { code: '{c} {a} saved', params: { c: r.category, a: inr(b.data.amount) } } });
@@ -145,7 +145,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
       const i = (await c.query(`insert into invoices (supplier_id, inv_no, date, total, kg, remarks, scanned) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
         [sid, b.data.invNo, b.data.date ?? todayIST(), total, kg, b.data.remarks, b.data.scanned])).rows[0];
       await writeLines(c, Number(i.id), lines);
-      await c.query(`insert into invoice_history (invoice_id, status, by_name) values ($1, 'Submitted', $2)`, [i.id, s.contact || s.name]);
+      await c.query(`insert into invoice_history (invoice_id, status, by_name) values ($1, 'Submitted', $2)`, [i.id, enteredBy(req, s)]);
       return Number(i.id);
     });
     const inv = (await invView(db, id))!;
@@ -276,7 +276,7 @@ export function booksRoutes(app: FastifyInstance, db: Db) {
       const owed = Math.max(0, -(await supplierBooks(c, sid)).settle.net);
       if (owed < 1) fail(409, 'Nothing is owed to Dodla right now.');
       if (b.data.amount > owed + 0.5) fail(409, 'You owe Dodla only {a}.', { a: inr(owed) });
-      const by = s.contact || s.name;
+      const by = enteredBy(req, s);
       const x = (await c.query(`insert into supplier_repayments (supplier_id, date, amount, mode, utr, by_name) values ($1,$2,$3,$4,$5,$6) returning id`,
         [sid, b.data.date ?? todayIST(), b.data.amount, b.data.mode, b.data.utr, by])).rows[0];
       await c.query(`insert into supplier_repayment_history (repayment_id, status, by_name) values ($1, 'Submitted', $2)`, [x.id, by]);

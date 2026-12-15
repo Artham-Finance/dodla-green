@@ -30,6 +30,12 @@ export interface Me {
   login: string;
   role?: Role;
   status?: SupplierStatus;
+  // master suppliers: the main login (owner) or one of up to three sub-users.
+  // `id` is always the master supplier's.
+  owner?: boolean;
+  userId?: number;
+  userName?: string;
+  job?: string | null;
 }
 
 // Uploads a photo or PDF picked on the phone (multipart, one file). Uses

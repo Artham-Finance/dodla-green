@@ -35,3 +35,7 @@ export const dateText = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 export const dateTimeText = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+// A master supplier's team: the main login plus up to three sub-users.
+export interface TeamUser { id: number; name: string; job: string | null; login: string; mobile: string | null; active: boolean; createdAt: string; lastSeenAt: string | null }
+export interface Team { max: number; owner?: { name: string; login: string; mobile: string }; users: TeamUser[] }

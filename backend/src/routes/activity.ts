@@ -3,11 +3,13 @@
 // list is read from the record tables, so a new entry shows up as soon as it
 // is saved. Client request, 10 Dec 2026. Invoices to Dodla and repayments to
 // Dodla are not shown: Dodla stopped tracking them (DNP RM, 9 Dec 2026).
+// A master supplier's main login sees the same list for its own entries, with
+// who entered each, to follow what its sub-users record (15 Dec 2026).
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db.js';
 import { fail } from '../http.js';
-import { staffOnly } from '../perm.js';
+import { requireAuth, type Principal } from '../auth.js';
 
 // The filter's transaction types. "Payment to farmer" covers both parts of
 // Pay farmer: the advance and the payment against items supplied.
@@ -20,28 +22,29 @@ type Kind = (typeof ACTIVITY_KINDS)[number];
 // farmer's is the day it was added, in India time); `at` is when it was saved.
 const FEED = `
   select 'farmer' as type, 'farmer' as kind, f.id, f.supplier_id, f.id as farmer_id, (f.created_at at time zone 'Asia/Kolkata')::date as date, f.created_at as at,
-         null::numeric as amount, concat_ws(' · ', f.code, f.mobile, nullif(concat_ws(', ', nullif(f.village, ''), nullif(f.city, '')), '')) as description
+         null::numeric as amount, f.by_name as entered_by, concat_ws(' · ', f.code, f.mobile, nullif(concat_ws(', ', nullif(f.village, ''), nullif(f.city, '')), '')) as description
     from farmers f
   union all
-  select 'pay', 'advance', a.id, a.supplier_id, a.farmer_id, a.date, a.created_at, a.amount, concat_ws(' · ', 'Advance', a.mode, nullif(a.purpose, '')) from farmer_advances a
+  select 'pay', 'advance', a.id, a.supplier_id, a.farmer_id, a.date, a.created_at, a.amount, a.by_name, concat_ws(' · ', 'Advance', a.mode, nullif(a.purpose, '')) from farmer_advances a
   union all
-  select 'pay', 'payment', p.id, p.supplier_id, p.farmer_id, p.date, p.created_at, p.amount, concat_ws(' · ', 'Against items supplied', p.mode) from farmer_payments p
+  select 'pay', 'payment', p.id, p.supplier_id, p.farmer_id, p.date, p.created_at, p.amount, p.by_name, concat_ws(' · ', 'Against items supplied', p.mode) from farmer_payments p
   union all
-  select 'purchase', 'purchase', p.id, p.supplier_id, p.farmer_id, p.date, p.created_at, p.value,
+  select 'purchase', 'purchase', p.id, p.supplier_id, p.farmer_id, p.date, p.created_at, p.value, p.by_name,
          concat_ws(' · ', to_char(p.kg / 1000, 'FM999G999G990D00') || ' MT', (select string_agg(distinct m.en, ', ') from purchase_lines l join materials m on m.id = l.material_id where l.purchase_id = p.id))
     from purchases p
   union all
-  select 'fund', 'fund', x.id, x.supplier_id, null, x.date, x.created_at, x.amount,
+  select 'fund', 'fund', x.id, x.supplier_id, null, x.date, x.created_at, x.amount, x.by_name,
          concat_ws(' · ', case x.kind when 'advance' then 'Funds sent (advance)' else 'Settlement paid' end, 'UTR ' || x.utr) from funds x
   union all
-  select 'own_expense', 'own_expense', e.id, e.supplier_id, null, e.date, e.created_at, e.amount,
+  select 'own_expense', 'own_expense', e.id, e.supplier_id, null, e.date, e.created_at, e.amount, e.by_name,
          concat_ws(' · ', coalesce(c.en, e.category_id), e.mode, nullif(e.remarks, '')) from own_expenses e left join categories c on c.kind = 'supplier' and c.id = e.category_id
   union all
-  select 'farmer_repayment', 'farmer_repayment', r.id, r.supplier_id, r.farmer_id, r.date, r.created_at, r.amount, concat_ws(' · ', 'Advance repaid', r.mode) from farmer_repayments r`;
+  select 'farmer_repayment', 'farmer_repayment', r.id, r.supplier_id, r.farmer_id, r.date, r.created_at, r.amount, r.by_name, concat_ws(' · ', 'Advance repaid', r.mode) from farmer_repayments r`;
 
 const List = z.object({
   supplierId: z.coerce.number().int().positive().optional(),
   type: z.enum(ACTIVITY_TYPES).optional(),
+  by: z.string().trim().min(1).max(60).optional(),      // entered by
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 });
@@ -50,41 +53,51 @@ const One = z.object({ kind: z.enum(ACTIVITY_KINDS), id: z.coerce.number().int()
 const num = (v: unknown) => (v == null ? null : Number(v));
 
 export function activityRoutes(app: FastifyInstance, db: Db) {
-  const staff = staffOnly(db);
+  const signedIn = requireAuth(db);
 
-  app.get('/activity', { preHandler: staff }, async req => {
+  app.get('/activity', { preHandler: signedIn }, async req => {
     const q = List.safeParse(req.query);
     if (!q.success) fail(400, 'Please check the filters.');
-    const { supplierId, type, limit, offset } = q.data;
+    const { type, by, limit, offset } = q.data;
+    const supplierId = scope(req.principal!) ?? q.data.supplierId;
     const rows = (await db.query(
       `select a.type, a.kind, a.id, a.supplier_id, s.name as supplier, s.code as supplier_code, a.farmer_id, f.name as farmer, f.code as farmer_code,
-              a.date, a.at, a.amount, a.description, count(*) over () as total
+              a.date, a.at, a.amount, a.entered_by, a.description, count(*) over () as total
          from (${FEED}) a
          join suppliers s on s.id = a.supplier_id
          left join farmers f on f.id = a.farmer_id
-        where ($1::bigint is null or a.supplier_id = $1) and ($2::text is null or a.type = $2)
+        where ($1::bigint is null or a.supplier_id = $1) and ($2::text is null or a.type = $2) and ($5::text is null or lower(a.entered_by) = lower($5))
         order by a.date desc, a.at desc, a.kind, a.id desc
-        limit $3 offset $4`, [supplierId ?? null, type ?? null, limit, offset])).rows;
+        limit $3 offset $4`, [supplierId ?? null, type ?? null, limit, offset, by ?? null])).rows;
     const total = rows.length ? Number(rows[0].total) : offset ? (await db.query(
-      `select count(*)::int as n from (${FEED}) a where ($1::bigint is null or a.supplier_id = $1) and ($2::text is null or a.type = $2)`, [supplierId ?? null, type ?? null])).rows[0].n : 0;
+      `select count(*)::int as n from (${FEED}) a where ($1::bigint is null or a.supplier_id = $1) and ($2::text is null or a.type = $2) and ($3::text is null or lower(a.entered_by) = lower($3))`, [supplierId ?? null, type ?? null, by ?? null])).rows[0].n : 0;
     return {
       total,
       items: rows.map(r => ({
         type: r.type, kind: r.kind, id: Number(r.id), supplierId: Number(r.supplier_id), supplier: r.supplier, supplierCode: r.supplier_code,
         farmerId: num(r.farmer_id), farmer: r.farmer ?? null, farmerCode: r.farmer_code ?? null,
-        date: r.date, at: r.at, amount: num(r.amount), description: r.description ?? '',
+        date: r.date, at: r.at, amount: num(r.amount), by: r.entered_by ?? null, description: r.description ?? '',
       })),
     };
   });
 
   // Everything recorded with one entry, for the detail sheet.
-  app.get('/activity/:kind/:id', { preHandler: staff }, async req => {
+  app.get('/activity/:kind/:id', { preHandler: signedIn }, async req => {
     const p = One.safeParse(req.params);
     if (!p.success) fail(404, 'Entry not found.');
+    const sid = scope(req.principal!);
     const r = await detail(db, p.data.kind, p.data.id);
-    if (!r) fail(404, 'Entry not found.');
+    if (!r || (sid != null && r.supplier.id !== sid)) fail(404, 'Entry not found.');
     return r;
   });
+}
+
+// Staff see every supplier (null); a supplier's main login only its own.
+// Sub-users follow the books on their screens and do not get this list.
+function scope(p: Principal): number | null {
+  if (p.kind === 'staff') return null;
+  if (p.owner === false) fail(403, 'Only the main login can see all activity.');
+  return p.id;
 }
 
 const TABLE: Record<Kind, string> = {

@@ -37,9 +37,10 @@ async function details(db: Db, id: number, withDocs: boolean) {
   return { ...view(r), history, documents };
 }
 
-async function loginTaken(db: Db, login: string) {
+// one user ID space for staff, master suppliers and their sub-users
+export async function loginTaken(db: Pick<Db, 'query'>, login: string) {
   return (await db.query(
-    `select 1 from staff_users where lower(login) = $1 union all select 1 from suppliers where lower(login) = $1 limit 1`, [login])).rowCount! > 0;
+    `select 1 from staff_users where lower(login) = $1 union all select 1 from suppliers where lower(login) = $1 union all select 1 from supplier_users where lower(login) = $1 limit 1`, [login.toLowerCase()])).rowCount! > 0;
 }
 
 // Creates a supplier from the registration form. Dodla-registered suppliers
@@ -48,7 +49,7 @@ async function loginTaken(db: Db, login: string) {
 // 4 Dec 2026, which still go through Approvals.
 export async function createSupplier(db: Db, f: SupplierFormT, by: Principal | null) {
   const byDodla = !!by;
-  if ((await db.query('select 1 from suppliers where mobile = $1', [f.mobile])).rowCount) return { error: 'This mobile number is already registered as a master supplier.' };
+  if ((await db.query('select 1 from suppliers where mobile = $1 union all select 1 from supplier_users where mobile = $1', [f.mobile])).rowCount) return { error: 'This mobile number is already registered as a master supplier.' };
   if (f.gstin && (await db.query('select 1 from suppliers where gstin = $1', [f.gstin])).rowCount) return { error: 'This GSTIN is already registered.' };
   if (await loginTaken(db, f.login)) return { error: 'This user ID is already taken.' };
   const hash = await hashPassword(f.password);
@@ -174,7 +175,8 @@ export function supplierRoutes(app: FastifyInstance, db: Db) {
     const me = req.principal!, sid = ip.data.id;
     const sup = (await db.query('select status from suppliers where id = $1', [sid])).rows[0];
     if (!sup) return bad(reply, 404, 'Supplier not found.');
-    const own = me.kind === 'supplier' && me.id === sid;
+    // KYC is the owner's: sub-users cannot add documents
+    const own = me.kind === 'supplier' && me.id === sid && me.owner !== false;
     if (!(own && sup.status !== 'Rejected') && !can(me, 'decide')) return bad(reply, 403, 'You cannot add documents for this supplier.');
     let file;
     try { file = await req.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }); } catch { file = undefined; }

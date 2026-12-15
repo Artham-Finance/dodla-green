@@ -7,7 +7,8 @@ import { View } from 'react-native';
 import { LangSwitch } from '@/components/app-header';
 import { DocViewer } from '@/components/sup/doc-view';
 import { IconBtn, KvGrid, Timeline } from '@/components/sup/parts';
-import { Back, Card, ErrorBox, Loading, PageHead, Screen, T } from '@/components/ui';
+import { Back, Card, ErrorBox, KV, LinkArrow, Loading, PageHead, Screen, T } from '@/components/ui';
+import { useSession } from '@/ctx';
 import { C } from '@/constants/theme';
 import { fdTime } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -19,6 +20,7 @@ const DOC_SHORT: Record<string, string> = { 'Cancelled cheque or ID proof': 'Can
 
 export default function Profile() {
   const { t, lang } = useI18n();
+  const { me } = useSession();
   const { data: s, error, reload, loading } = useLoad<SupplierDetail>('/me/supplier');
   const [doc, setDoc] = useState<NonNullable<SupplierDetail['documents']>[number] | null>(null);
   if (!s) return <Screen><Back onPress={() => router.back()} />{error ? <ErrorBox>{error}</ErrorBox> : <Loading />}</Screen>;
@@ -43,6 +45,20 @@ export default function Profile() {
           [t('Bank'), two(s.bank.name || '—', [s.bank.acctLast4 ? `••••${s.bank.acctLast4}` : '', s.bank.ifsc || ''].filter(Boolean).join(' · '), true)],
         ]} />
       </Card>
+      {me?.owner === false ? (
+        <Card title={t('Signed in as')}>
+          <KV first k={t('Name')} v={me.userName ?? '—'} />
+          {me.job ? <KV k={t('Job')} v={t(me.job)} /> : null}
+          <KV k={t('User ID')} v={me.login} />
+          <T size={13} color={C.muted}>{t('Your main login manages your sign-in and password.')}</T>
+        </Card>
+      ) : (
+        <Card title={t('My team')}>
+          <T size={13} color={C.muted}>{t('Up to {n} more people can sign in for your business. Everything they record shows in your books, with their name.', { n: 3 })}</T>
+          <LinkArrow label={t('Manage my team')} onPress={() => router.push('/team')} />
+          <LinkArrow label={t('Team activity')} onPress={() => router.push('/team/activity')} />
+        </Card>
+      )}
       <Card title={t('App language')}>
         <View style={{ backgroundColor: C.sunk, borderRadius: 10 }}><View style={{ alignSelf: 'flex-start' }}><LangSwitch /></View></View>
       </Card>

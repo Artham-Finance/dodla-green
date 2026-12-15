@@ -62,7 +62,7 @@ export default function Activity() {
             <MRow key={x.kind + x.id} first={k === 0} onPress={() => setOpen(x)}
               left={ICON[x.type] ? <IconTile name={ICON[x.type][0]} grey={ICON[x.type][1]} /> : undefined}
               title={`${LABEL[x.type] ?? x.type}${x.farmer ? ' · ' + x.farmer : ''}`}
-              sub={`${fdY(x.date)} · ${x.supplier}${x.description ? '\n' + x.description : ''}`}
+              sub={`${fdY(x.date)} · ${x.supplier}${x.by && x.type !== 'fund' ? ' · by ' + x.by : ''}${x.description ? '\n' + x.description : ''}`}
               fig={x.amount != null ? inr(x.amount) : undefined}
               figColor={x.type === 'fund' ? C.fundIn : undefined} />
           )) : <Empty>No activity matches.</Empty>}

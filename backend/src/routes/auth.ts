@@ -34,7 +34,16 @@ export function authRoutes(app: FastifyInstance, db: Db, loginLimit: number) {
     const s = (await db.query(
       `select id, password_hash from suppliers
         where lower(login) = lower($1) or ($2 and mobile = $3) limit 1`, [login, byMobile, digits])).rows[0];
-    if (!s || !(await checkPassword(password, s.password_hash))) return reply.code(401).send({ error: WRONG });
+    if (!s) {
+      // a sub-user of a master supplier
+      const u = (await db.query(
+        `select id, password_hash, active from supplier_users
+          where lower(login) = lower($1) or ($2 and mobile = $3) limit 1`, [login, byMobile, digits])).rows[0];
+      if (!u || !(await checkPassword(password, u.password_hash))) return reply.code(401).send({ error: WRONG });
+      if (!u.active) return reply.code(403).send({ error: 'This login is switched off. Ask your master supplier to switch it on.' });
+      return createSession(db, 'supplier_user', Number(u.id), device);
+    }
+    if (!(await checkPassword(password, s.password_hash))) return reply.code(401).send({ error: WRONG });
     // Pending and Suspended suppliers may sign in (waiting / view-only screens);
     // the app reads the status from /me.
     return createSession(db, 'supplier', Number(s.id), device);

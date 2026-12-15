@@ -15,7 +15,7 @@ import { useLoad } from '@/lib/use-load';
 export type ActivityKind = 'farmer' | 'advance' | 'payment' | 'purchase' | 'fund' | 'own_expense' | 'farmer_repayment';
 export interface ActivityItem {
   type: string; kind: ActivityKind; id: number; supplierId: number; supplier: string; supplierCode: string;
-  farmerId: number | null; farmer: string | null; farmerCode: string | null; date: string; at: string; amount: number | null; description: string;
+  farmerId: number | null; farmer: string | null; farmerCode: string | null; date: string; at: string; amount: number | null; by?: string | null; description: string;
 }
 interface Detail {
   kind: ActivityKind;

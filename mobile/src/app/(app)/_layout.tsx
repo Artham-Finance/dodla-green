@@ -21,7 +21,7 @@ import { useI18n } from '@/lib/i18n';
 import { can } from '@/lib/perm';
 
 // routes that are not tabs (they open from a tab)
-const HIDDEN = ['ledger', 'activity', 'reports', 'suppliers', 'approvals', 'account', 'profile', 'buys'];
+const HIDDEN = ['ledger', 'activity', 'reports', 'suppliers', 'approvals', 'account', 'profile', 'buys', 'team'];
 
 export default function AppLayout() {
   const { me, signOut } = useSession();
