@@ -71,7 +71,8 @@ export default function SupplierKyc() {
           ['GSTIN', mono(s.gstin, 'g')],
           ['PAN', mono(s.pan, 'p')],
           ['Bank', <View key="b"><T w={700} size={15}>{s.bank.name || '—'}</T>{mono(`${s.bank.acctLast4 ? '••••' + s.bank.acctLast4 : ''} · ${s.bank.ifsc || ''}`, 'a')}</View>],
-          ['Registered', `${fd(s.joinedAt.slice(0, 10))} · ${s.selfRegistered ? 'self' : 'by Dodla'}`],
+          ['Registered', `${fd(s.joinedAt.slice(0, 10))} · ${s.createdBy?.kind === 'staff' && s.createdBy.login ? 'by ' + s.createdBy.login : s.selfRegistered ? 'self' : 'by Dodla'}`],
+          ['Approved', s.approvedBy ? `${fd(s.approvedBy.at.slice(0, 10))} · by ${s.approvedBy.login}` : '—'],
         ]} />
       </View>
 
@@ -97,6 +98,8 @@ export default function SupplierKyc() {
           <ErrorBox>{err}</ErrorBox>
         </Card>
       ) : null}
+
+      <Btn kind="ghost" label="Audit trail for this supplier" onPress={() => router.push({ pathname: '/account/audit', params: { supplierId: String(s.id) } })} />
 
       <MCard title="Sub-users" style={{ paddingBottom: 8 }}>
         <T size={13.5} color={C.muted}>{`Up to ${team.data?.max ?? 3} people the master supplier lets sign in for the business. Their entries show in this supplier's books, with their name. The supplier's main login manages them.`}</T>

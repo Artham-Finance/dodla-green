@@ -38,6 +38,13 @@ export default function Settings() {
           {me.role ? <KV k="Role" v={ROLE_LABEL[me.role]} /> : null}
         </Card>
       )}
+      <Pressable onPress={() => router.push('/account/audit')} accessibilityRole="button" style={({ pressed }) => [s.card, pressed && { backgroundColor: C.sunk }]}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="activity" size={18} color={C.ink} /><T w={700} size={16}>Audit trail</T></View>
+          <T size={14} color={C.muted}>Who created, changed, approved or signed in, and when</T>
+        </View>
+        <Chev size={16} color={C.ink} />
+      </Pressable>
     </Screen>
   );
 }

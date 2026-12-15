@@ -59,7 +59,9 @@ const TITLE: Record<ActivityKind, (i: ActivityItem) => string> = {
 
 function Body({ d, onClose }: { d: Detail; onClose: () => void }) {
   const r = d.record, f = d.farmer;
-  const recorded: [string, string] = ['Recorded', `${r.by || d.supplier.contact || d.supplier.name} · ${fdt(r.at)}`];
+  // who entered it, with their user ID and whether a main login or a sub-user (audit trail)
+  const byId = r.byLogin ? ` (${r.byLogin}${r.byKind === 'supplier_user' ? ', sub-user' : r.byKind === 'staff' ? ', Dodla' : ''})` : '';
+  const recorded: [string, string] = ['Recorded', `${r.by || d.supplier.contact || d.supplier.name}${byId} · ${fdt(r.at)}`];
   const farmerRow: [string, string] | null = f ? ['Farmer', `${f.name} · ${f.code}`] : null;
   const openFarmer = f ? <Btn kind="ghost" label={`Open ${f.name}’s ledger`} onPress={() => { onClose(); router.push(`/suppliers/farmer/${f.id}`); }} /> : null;
 
@@ -72,7 +74,7 @@ function Body({ d, onClose }: { d: Detail; onClose: () => void }) {
           ['Village · city', [f.village, f.city].filter(Boolean).join(', ') || '—'], ['State', f.state || '—'],
           ['Bank', f.bank.name || '—'], ['Account', f.bank.acctLast4 ? `••••${f.bank.acctLast4}` : '—'],
           ['IFSC', f.bank.ifsc || '—'], ['Account holder', f.bank.holder || '—'],
-          ['Registered', `${fdt(f.joinedAt)}`], ['Registered by', f.by || '—'],
+          ['Registered', `${fdt(f.joinedAt)}`], ['Registered by', (f.by || '—') + byId],
           ['Master supplier', `${d.supplier.name} · ${d.supplier.code}`],
         ]} />
         <Attachments type="farmer" id={f.id} label="Bank passbook" />

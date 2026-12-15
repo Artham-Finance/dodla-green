@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { Db } from './db.js';
+import { actorStore, type Actor, type Db } from './db.js';
 
 export type Kind = 'staff' | 'supplier';
 // a session's subject: a staff member, a supplier's main login, or a sub-user
@@ -45,6 +45,15 @@ export async function createSession(db: Db, kind: SessionKind, subjectId: number
     'insert into sessions (token_hash, kind, subject_id, device, expires_at) values ($1, $2, $3, $4, $5)',
     [sha256(token), kind, subjectId, device, expiresAt],
   );
+  // the audit trail notes every sign-in, by the person
+  const p = await principalFor(db, token);
+  if (p) {
+    const a = actorOf(p);
+    await db.query(
+      `insert into audit_log (actor_kind, actor_id, actor_login, actor_name, supplier_id, action, entity, entity_id, changes)
+       values ($1, $2, $3, $4, $5, 'sign_in', 'sessions', null, $6)`,
+      [a.kind, a.id, a.login, a.name, p.kind === 'supplier' ? p.id : null, { device }]);
+  }
   return { token, expiresAt };
 }
 
@@ -82,6 +91,13 @@ export async function principalFor(db: Db, token: string): Promise<Principal | n
   return { kind: 'supplier', id: Number(x.id), name: x.name, login: x.login, status: x.status, owner: true, userName: x.contact || x.name };
 }
 
+// The person acting, as the audit trail records them.
+export function actorOf(p: Principal): Actor {
+  if (p.kind === 'staff') return { kind: 'staff', id: p.id, login: p.login, name: p.name };
+  if (p.owner === false) return { kind: 'supplier_user', id: p.userId!, login: p.login, name: p.userName ?? p.login };
+  return { kind: 'supplier', id: p.id, login: p.login, name: p.userName ?? p.name };
+}
+
 // The name saved as "Entered by" on a supplier's record: the sub-user who
 // entered it, or for the main login the supplier's contact person (as before).
 export const enteredBy = (req: FastifyRequest, s: { contact?: string | null; name: string }) =>
@@ -97,4 +113,6 @@ export const requireAuth = (db: Db) => async (req: FastifyRequest, reply: Fastif
   const p = t ? await principalFor(db, t) : null;
   if (!p) return reply.code(401).send({ error: 'Please sign in again.' });
   req.principal = p;
+  const store = actorStore.getStore();
+  if (store) store.actor = actorOf(p);
 };

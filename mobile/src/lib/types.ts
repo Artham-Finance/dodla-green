@@ -13,6 +13,9 @@ export interface SupplierSummary {
   gstin: string | null; pan: string | null; status: SupplierStatus; login: string | null; canSignIn: boolean;
   bank: { name: string | null; acctLast4: string | null; ifsc: string | null; holder: string | null };
   selfRegistered: boolean; joinedAt: string;
+  // audit trail: who registered the supplier and who approved it, with when
+  createdBy?: { kind: string; login: string | null; at: string } | null;
+  approvedBy?: { kind: string; login: string; at: string } | null;
 }
 export interface SupplierDetail extends SupplierSummary {
   history: { status: string; by: string; note: string | null; at: string }[];

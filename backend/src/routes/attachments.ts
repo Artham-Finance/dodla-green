@@ -47,7 +47,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Db) {
     const a = (await db.query(
       `insert into attachments (owner_type, owner_id, supplier_id, stored_name, mime, size_bytes, uploaded_by_kind, uploaded_by_id)
        values ($1,$2,$3,$4,$5,$6,$7,$8) returning id, mime, size_bytes as "sizeBytes", created_at as "uploadedAt"`,
-      [ownerType, ownerId, sid, name, mime, buf.length, me.kind, me.id])).rows[0];
+      [ownerType, ownerId, sid, name, mime, buf.length, me.owner === false ? 'supplier_user' : me.kind, me.userId ?? me.id])).rows[0];
     return reply.code(201).send({ ...a, id: Number(a.id) });
   });
 

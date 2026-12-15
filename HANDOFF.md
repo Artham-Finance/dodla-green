@@ -639,6 +639,14 @@ node src/keys.js check
   - there is no server, so nothing is shared between devices
   - OCR runs in the browser
 
+## Audit trail at the level of each user (15 Dec 2026, client)
+
+- Migration `006`: the API sets `app.actor` (kind, id, user ID, name) on every database connection a request uses (`db.ts`, set when the session is checked in `auth.ts`). Triggers then write `audit_log` for every insert, change, status change, switch off/on and password change on all record tables, masters and users, and stamp `created_by_kind/id/login` on records. Nothing in a route can skip it. Writes outside a request are logged as `system`.
+- `audit_log` is append-only: updates, deletes and truncates are refused by the database. Password hashes are never copied into it. Sign-ins are logged too.
+- Approval: `suppliers.approved_by_*` and `approved_at` are stamped when a Pending supplier becomes Active (or at once when Dodla registers it). Existing records were filled in from what they held (all supplier entries so far were by the main login; funds by the staff member named).
+- `/audit` (filters: supplier, user ID, record type, dates) and `/audit/people`: Dodla staff see everything; a main login sees its own business; sub-users get 403. App: Settings → Audit trail (staff); supplier KYC page → Audit trail for this supplier, plus Registered by / Approved by; My team and My profile → Audit trail (main login). The activity detail shows the user ID of whoever recorded the entry.
+- Summaries in the trail are generated in English on the server; only the labels are translated.
+
 ## Master supplier team: 1 main login + 3 sub-users (15 Dec 2026, client)
 
 - Each master supplier keeps its main login (the owner's, still on `suppliers`) and may add up to **3 active sub-users** (accountant, yard manager, store keeper …) in `supplier_users` (migration `005`). The limit is enforced in the database by a trigger; switched-off users do not count, so a leaver can be replaced.

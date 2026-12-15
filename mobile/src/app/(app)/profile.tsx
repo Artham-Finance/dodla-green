@@ -57,6 +57,7 @@ export default function Profile() {
           <T size={13} color={C.muted}>{t('Up to {n} more people can sign in for your business. Everything they record shows in your books, with their name.', { n: 3 })}</T>
           <LinkArrow label={t('Manage my team')} onPress={() => router.push('/team')} />
           <LinkArrow label={t('Team activity')} onPress={() => router.push('/team/activity')} />
+          <LinkArrow label={t('Audit trail')} onPress={() => router.push('/team/audit')} />
         </Card>
       )}
       <Card title={t('App language')}>

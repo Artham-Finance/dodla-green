@@ -119,7 +119,8 @@ async function detail(db: Db, kind: Kind, id: number) {
 
   // the record's own fields, named for the app
   let record: Record<string, unknown>, extra: Record<string, unknown> = {};
-  const base = { id, date: x.date ?? null, at: x.created_at, by: x.by_name ?? null, remarks: x.remarks ?? null };
+  // who entered it: the name, and the user ID and kind of login (audit trail)
+  const base = { id, date: x.date ?? null, at: x.created_at, by: x.by_name ?? null, byLogin: x.created_by_login ?? null, byKind: x.created_by_kind ?? null, remarks: x.remarks ?? null };
   switch (kind) {
     case 'farmer':
       record = { ...base, date: null };

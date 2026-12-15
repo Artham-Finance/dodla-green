@@ -21,6 +21,9 @@ function view(r: Record<string, any>) {
     canSignIn: r.password_hash != null,
     bank: { name: r.bank_name, acctLast4: r.bank_acct_last4, ifsc: r.bank_ifsc, holder: r.bank_holder },
     selfRegistered: r.self_registered, joinedAt: r.created_at,
+    // audit trail: who registered and who approved, with when
+    createdBy: r.created_by_kind ? { kind: r.created_by_kind, login: r.created_by_login, at: r.created_at } : null,
+    approvedBy: r.approved_by_login ? { kind: r.approved_by_kind, login: r.approved_by_login, at: r.approved_at } : null,
   };
 }
 const SELECT = `select s.* from suppliers s`;

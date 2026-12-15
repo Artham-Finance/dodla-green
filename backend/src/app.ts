@@ -3,10 +3,11 @@ import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import { config } from './config.js';
-import type { Db } from './db.js';
+import { actorStore, type Db } from './db.js';
 import { HttpError } from './http.js';
 import { activityRoutes } from './routes/activity.js';
 import { teamRoutes } from './routes/team.js';
+import { auditRoutes } from './routes/audit.js';
 import { attachmentRoutes } from './routes/attachments.js';
 import { authRoutes } from './routes/auth.js';
 import { booksRoutes } from './routes/books.js';
@@ -18,6 +19,8 @@ import { MAX_UPLOAD_BYTES } from './storage.js';
 
 export async function buildApp(db: Db, opts: { logger?: boolean; loginLimitPerMinute?: number } = {}) {
   const app = Fastify({ logger: opts.logger ?? false, trustProxy: true, bodyLimit: 1_000_000 });
+  // every request gets its own audit context (db.ts actorStore)
+  app.addHook('onRequest', (_req, _reply, done) => actorStore.run({}, done));
   await app.register(cors, { origin: config.corsOrigins, methods: ['GET', 'POST', 'PATCH', 'DELETE'] });
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 5 } });
   // Global limit is generous; sign-in and registration set tighter ones.
@@ -47,5 +50,6 @@ export async function buildApp(db: Db, opts: { logger?: boolean; loginLimitPerMi
   attachmentRoutes(app, db);
   activityRoutes(app, db);
   teamRoutes(app, db);
+  auditRoutes(app, db);
   return app;
 }

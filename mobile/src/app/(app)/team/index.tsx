@@ -44,6 +44,7 @@ export default function TeamScreen() {
           {active < data.max ? <AddUser left={data.max - active} onAdded={u => setData(d => d && { ...d, users: [...d.users, u] })} />
             : <Note>{t('You have {n} sub-users. Switch one off to add someone else.', { n: data.max })}</Note>}
           <LinkArrow label={t('Team activity')} onPress={() => router.push('/team/activity')} />
+          <LinkArrow label={t('Audit trail')} onPress={() => router.push('/team/audit')} />
         </>
       )}
     </Screen>
