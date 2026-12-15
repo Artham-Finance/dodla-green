@@ -146,6 +146,36 @@ describe('team', () => {
     assert.equal(code(await call(ctx, 'GET', `/suppliers/${A.id}/team`, A.token)), 403);
   });
 
+  test('Dodla Admin and Management add and manage sub-users; Accounts cannot', async () => {
+    const accts = await signIn(ctx, 'staff', 'c.accts');
+    const base = `/suppliers/${B.id}/team`;
+    const r0 = await call(ctx, 'POST', base, accts, user({ name: 'Anbu', login: 'anbu.b', mobile: undefined }));
+    assert.equal(code(r0), 403, r0.body);
+    const anbu = ok(await call(ctx, 'POST', base, mgmt, user({ name: 'Anbu', job: 'Accountant', login: 'anbu.b', mobile: '9000022221' })), 201);
+    // the supplier's main login sees the person Dodla added, and the audit trail says who
+    assert.equal(ok(await call(ctx, 'GET', '/me/team', B.token)).users[0].login, 'anbu.b');
+    const log = ok(await call(ctx, 'GET', '/audit?entity=supplier_users', B.token)).items;
+    assert.equal(log[0].actor.login, 'm.mgmt'); assert.equal(log[0].actor.kind, 'staff');
+    // they can sign in at once
+    const tok = await signIn(ctx, 'supplier', 'anbu.b');
+    assert.equal(ok(await call(ctx, 'GET', '/me', tok)).userName, 'Anbu');
+    // rename, new password (signed out), switch off
+    assert.equal(ok(await call(ctx, 'PATCH', `${base}/${anbu.id}`, mgmt, { job: 'Yard manager' })).job, 'Yard manager');
+    assert.equal(code(await call(ctx, 'POST', `${base}/${anbu.id}/password`, mgmt, { password: 'another-pass-2' })), 204);
+    assert.equal(code(await call(ctx, 'GET', '/me', tok)), 401);
+    assert.equal(ok(await call(ctx, 'PATCH', `${base}/${anbu.id}`, mgmt, { active: false })).active, false);
+    // a person of another supplier cannot be changed through this one
+    const other = ok(await call(ctx, 'GET', `/suppliers/${A.id}/team`, mgmt)).users[0].id;
+    assert.equal(code(await call(ctx, 'PATCH', `${base}/${other}`, mgmt, { active: false })), 404);
+    // the limit of three holds for Dodla too
+    ok(await call(ctx, 'PATCH', `${base}/${anbu.id}`, mgmt, { active: true }));
+    for (const [n, l] of [['Bala', 'bala.b'], ['Chitra', 'chitra.b']]) ok(await call(ctx, 'POST', base, mgmt, user({ name: n, login: l, mobile: undefined })), 201);
+    const r = await call(ctx, 'POST', base, mgmt, user({ name: 'Dinesh', login: 'dinesh.b', mobile: undefined }));
+    assert.equal(code(r), 409); assert.match(r.json().error, /This master supplier already has 3 sub-users/);
+    // suppliers cannot use the staff route
+    assert.equal(code(await call(ctx, 'POST', base, B.token, user({ name: 'Eswar', login: 'eswar.b', mobile: undefined }))), 403);
+  });
+
   test('a suspended supplier\'s sub-users are suspended too', async () => {
     const tok = await signIn(ctx, 'supplier', 'kavitha.acc');
     ok(await call(ctx, 'POST', `/suppliers/${A.id}/status`, mgmt, { status: 'Suspended', note: 'Check' }));

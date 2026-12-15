@@ -1,12 +1,14 @@
 // A master supplier's KYC (the prototype's mSupKyc + supKycParts; reference
 // shot d14): contact, address, GSTIN, PAN, bank, registration; the sign-in
 // reset (Admin); approve / reject / suspend / reactivate (Admin, Management);
-// the KYC documents and the approval history.
+// the KYC documents and the approval history; the sub-users (Admin and
+// Management add and manage them, 16 Dec 2026).
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { DocThumb } from '@/components/doc-thumb';
+import { AddUser, UserCard } from '@/components/team-cards';
 import { Empty, fd, goBack, KVGrid, MCard, Timeline } from '@/components/staff/kit';
 import { Back, Btn, BtnRow, Card, ErrorBox, Field, Loading, PageHead, Screen, T } from '@/components/ui';
 import { C } from '@/constants/theme';
@@ -14,7 +16,7 @@ import { useSession } from '@/ctx';
 import { api } from '@/lib/api';
 import { notify } from '@/lib/notify';
 import { can } from '@/lib/perm';
-import { mobileText, type SupplierDetail, type SupplierStatus, type Team } from '@/lib/types';
+import { mobileText, type SupplierDetail, type SupplierStatus, type Team, type TeamUser } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
 
 // What a decide role may do from each status (backend TRANSITIONS).
@@ -37,6 +39,9 @@ export default function SupplierKyc() {
   if (!s) return <Screen>{error ? <ErrorBox>{error}</ErrorBox> : <Loading />}</Screen>;
   const open = s.status === 'Pending' || s.status === 'Rejected';
   const actions = can(me, 'decide') ? ACTIONS[s.status] : [];
+  const manage = can(me, 'decide') && s.status !== 'Rejected';
+  const teamBase = `/suppliers/${s.id}/team`, teamActive = team.data?.users.filter(u => u.active).length ?? 0;
+  const putUser = (u: TeamUser) => team.setData(d => d && { ...d, users: d.users.some(x => x.id === u.id) ? d.users.map(x => (x.id === u.id ? u : x)) : [...d.users, u] });
 
   async function decide(to: string) {
     if (!(s!.status === 'Pending' && to === 'Active') && !note.trim()) { setErr('Add a note. It is kept in the supplier’s history.'); return; }
@@ -102,14 +107,21 @@ export default function SupplierKyc() {
       <Btn kind="ghost" label="Audit trail for this supplier" onPress={() => router.push({ pathname: '/account/audit', params: { supplierId: String(s.id) } })} />
 
       <MCard title="Sub-users" style={{ paddingBottom: 8 }}>
-        <T size={13.5} color={C.muted}>{`Up to ${team.data?.max ?? 3} people the master supplier lets sign in for the business. Their entries show in this supplier's books, with their name. The supplier's main login manages them.`}</T>
-        {!team.data ? null : team.data.users.length === 0 ? <Empty>None added.</Empty> : team.data.users.map(u => (
+        <T size={13.5} color={C.muted}>{`Up to ${team.data?.max ?? 3} people the master supplier lets sign in for the business. Their entries show in this supplier's books, with their name. ${manage ? 'The main login and Dodla Admin or Management can add and manage them.' : 'The main login, Dodla Admin and Management manage them.'}`}</T>
+        {!team.data ? null : team.data.users.length === 0 ? <Empty>None added.</Empty> : manage ? null : team.data.users.map(u => (
           <View key={u.id} style={{ paddingTop: 8, opacity: u.active ? 1 : 0.6 }}>
             <T w={700} size={15}>{u.name}{u.job ? <T size={13} color={C.muted}>  ·  {u.job}</T> : null}{u.active ? null : <T size={13} color={C.bad}>  ·  switched off</T>}</T>
             <T size={13} color={C.muted}>User ID <T mono size={13} color={C.ink}>{u.login}</T>{u.mobile ? ` · ${mobileText(u.mobile)}` : ''}{u.lastSeenAt ? ` · last used ${fd(u.lastSeenAt.slice(0, 10))}` : ' · not used yet'}</T>
           </View>
         ))}
       </MCard>
+      {manage && team.data ? (
+        <>
+          {team.data.users.map(u => <UserCard key={u.id} u={u} base={teamBase} staff onChange={putUser} />)}
+          {teamActive < team.data.max ? <AddUser base={teamBase} staff left={team.data.max - teamActive} onAdded={putUser} />
+            : <T size={13.5} color={C.muted}>{`This master supplier has ${team.data.max} sub-users. Switch one off to add someone else.`}</T>}
+        </>
+      ) : null}
 
       <MCard title="KYC documents" style={{ paddingBottom: 12 }}>
         {s.documents === null ? <T size={13.5} color={C.muted}>Your role cannot see KYC documents.</T>

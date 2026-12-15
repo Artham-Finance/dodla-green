@@ -639,6 +639,11 @@ node src/keys.js check
   - there is no server, so nothing is shared between devices
   - OCR runs in the browser
 
+## Dodla can add sub-users too (16 Dec 2026, client)
+
+- `POST /suppliers/:id/team`, `PATCH /suppliers/:id/team/:userId`, `POST /suppliers/:id/team/:userId/password`: Admin and Management (the `decide` permission), same rules as the main login (3 active at most, free user ID and mobile; not for a Rejected supplier). Accounts can only see the team.
+- App: the supplier's KYC page shows the same team cards and Add a person form (`components/team-cards.tsx`, shared with My team). The audit trail shows the Dodla user who added or changed each person.
+
 ## Audit trail at the level of each user (15 Dec 2026, client)
 
 - Migration `006`: the API sets `app.actor` (kind, id, user ID, name) on every database connection a request uses (`db.ts`, set when the session is checked in `auth.ts`). Triggers then write `audit_log` for every insert, change, status change, switch off/on and password change on all record tables, masters and users, and stamp `created_by_kind/id/login` on records. Nothing in a route can skip it. Writes outside a request are logged as `system`.
