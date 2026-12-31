@@ -139,7 +139,8 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
            from purchase_lines l join purchases p on p.id = l.purchase_id join materials m on m.id = l.material_id where p.farmer_id = $1 order by l.id`),
       q(`select e.entry_kind, e.entry_id, e.by_name as "by", e.at, e.from_amount as "fromAmount", e.to_amount as "toAmount", e.from_date as "fromDate", e.to_date as "toDate", e.from_mode as "fromMode", e.to_mode as "toMode", e.note
            from entry_edits e where (e.entry_kind = 'advance' and e.entry_id in (select id from farmer_advances where farmer_id = $1))
-              or (e.entry_kind = 'payment' and e.entry_id in (select id from farmer_payments where farmer_id = $1)) order by e.at`),
+              or (e.entry_kind = 'payment' and e.entry_id in (select id from farmer_payments where farmer_id = $1))
+              or (e.entry_kind = 'repayment' and e.entry_id in (select id from farmer_repayments where farmer_id = $1)) order by e.at`),
     ]);
     const editsOf = (kind: string, eid: string) => edits.filter(e => e.entry_kind === kind && String(e.entry_id) === String(eid)).map(({ entry_kind, entry_id, ...e }) => e);
     const num = (r: any) => ({ ...r, id: Number(r.id) });
@@ -148,7 +149,7 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
       statement: statementView(await farmerLedger(db, id)),
       advances: adv.map(a => ({ ...num(a), edits: editsOf('advance', a.id) })),
       payments: pay.map(a => ({ ...num(a), edits: editsOf('payment', a.id) })),
-      repayments: rep.map(num),
+      repayments: rep.map(a => ({ ...num(a), edits: editsOf('repayment', a.id) })),
       purchases: pur.map(p => ({ ...num(p), lines: lines.filter(l => String(l.purchase_id) === String(p.id)).map(({ purchase_id, ...l }) => l) })),
     };
   });
@@ -250,12 +251,16 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
     return reply.code(201).send({ id: r.id, statement: r.statement, message: { code: '{a} repaid by {f}', params: { a: inr(b.data.amount), f: r.f.name } } });
   });
 
-  // ── correct an advance or a payment (1 Dec): reason required, logged;
-  //    raising is capped (advance: Dodla funds in hand; payment: still owed for supply) ──
+  // ── correct an advance, a payment (1 Dec) or a repayment (31 Dec): reason
+  //    required, logged; raising is capped (advance: Dodla funds in hand; payment:
+  //    still owed for supply; repayment: advance outstanding). Lowering a repayment
+  //    takes money out of the Dodla funds in hand, so those must cover it. ──
   const Edit = z.object({ amount: Amount, date: Day.optional(), mode: ANY_MODE.optional(), why: z.string().trim().max(500) });
-  for (const kind of ['advance', 'payment'] as const) {
-    const table = kind === 'advance' ? 'farmer_advances' : 'farmer_payments';
-    app.patch(`/${kind === 'advance' ? 'advances' : 'payments'}/:id`, { preHandler: signedIn }, async req => {
+  const TABLES = { advance: 'farmer_advances', payment: 'farmer_payments', repayment: 'farmer_repayments' } as const;
+  const UPDATED = { advance: 'Advance updated: {a} → {b}', payment: 'Payment updated: {a} → {b}', repayment: 'Repayment updated: {a} → {b}' } as const;
+  for (const kind of ['advance', 'payment', 'repayment'] as const) {
+    const table = TABLES[kind];
+    app.patch(`/${kind}s/:id`, { preHandler: signedIn }, async req => {
       const sid = mySupplierId(req), { id } = Id.parse(req.params);
       const b = Edit.safeParse(req.body);
       if (!b.success) fail(400, 'Enter the amount.');
@@ -273,6 +278,10 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
             if (owed < 1) fail(409, 'Nothing more is owed to this farmer for items supplied. Record any extra through Pay farmer as an advance.');
             fail(409, 'Only {a} more is owed to this farmer for items supplied.', { a: inr(owed) });
           }
+        } else if (kind === 'repayment') {
+          const o = (await farmerLedger(c, Number(x.farmer_id))).outstanding;
+          if (more > 0 && more > o + 0.5) fail(409, 'The farmer owes only {a}, so this repayment can be at most {b}.', { a: inr(o), b: inr(x.amount + o) });
+          if (more < 0) await fundsCover(c, sid, -more);
         } else {
           const fundsIn = Math.max(0, (await supplierBooks(c, sid)).util.avail);
           if (more > fundsIn + 0.5) {
@@ -285,9 +294,52 @@ export function farmerRoutes(app: FastifyInstance, db: Db) {
         await c.query(`update ${table} set amount = $2, date = $3, mode = $4 where id = $1`, [id, amount, date, mode]);
         return {
           id, amount, date, mode, statement: statementView(await farmerLedger(c, Number(x.farmer_id))),
-          message: { code: kind === 'payment' ? 'Payment updated: {a} → {b}' : 'Advance updated: {a} → {b}', params: { a: inr(x.amount), b: inr(amount) } },
+          message: { code: UPDATED[kind], params: { a: inr(x.amount), b: inr(amount) } },
         };
       });
     });
   }
+
+  // ── delete an advance, a repayment or a purchase entered by mistake (31 Dec):
+  //    reason required. The record leaves the books and every balance is worked
+  //    out again; the audit trail keeps the whole record, who deleted it and why.
+  //    Refused only where the books would no longer add up:
+  //    * an advance the farmer has repaid: the repayment has to go first;
+  //    * a repayment whose money has since been used from the Dodla funds. ──
+  const Why = z.object({ why: z.string().trim().min(1).max(500) });
+  const DELETED = { advance: 'Advance of {a} deleted', repayment: 'Repayment of {a} deleted', purchase: 'Purchase of {a} deleted' } as const;
+  for (const kind of ['advance', 'repayment', 'purchase'] as const) {
+    const table = kind === 'purchase' ? 'purchases' : TABLES[kind];
+    app.post(`/${kind}s/:id/delete`, { preHandler: signedIn }, async req => {
+      const sid = mySupplierId(req), { id } = Id.parse(req.params);
+      const b = Why.safeParse(req.body);
+      if (!b.success) fail(400, 'Write the reason for deleting.');
+      return tx(db, async c => {
+        await lockActiveSupplier(c, sid);
+        const x = (await c.query(`select x.*, f.name as farmer_name from ${table} x join farmers f on f.id = x.farmer_id where x.id = $1 and x.supplier_id = $2`, [id, sid])).rows[0];
+        if (!x) fail(404, 'Entry not found.');
+        const fid = Number(x.farmer_id), amount = kind === 'purchase' ? x.value : x.amount;
+        if (kind === 'repayment') await fundsCover(c, sid, amount);
+        const before = kind === 'advance' ? overRepaid(await farmerLedger(c, fid)) : 0;
+        const lines = kind === 'purchase' ? (await c.query('select m.en as material, l.qty, l.unit, l.kg, l.rate, l.value from purchase_lines l join materials m on m.id = l.material_id where l.purchase_id = $1 order by l.id', [id])).rows : undefined;
+        // kept with the deleted record by the audit trigger (migration 007), for this transaction only
+        await c.query(`select set_config('app.delete_note', $1, true)`, [JSON.stringify({ reason: b.data.why, farmer_name: x.farmer_name, lines })]);
+        await c.query(`delete from ${table} where id = $1`, [id]);
+        const after = await farmerLedger(c, fid);
+        if (kind === 'advance' && overRepaid(after) > before + 0.5) fail(409, 'The farmer has already repaid this advance, fully or in part. Delete or correct the repayment first.');
+        return { id, statement: statementView(after), fundsInHand: (await supplierBooks(c, sid)).util.avail, message: { code: DELETED[kind], params: { a: inr(amount) } } };
+      });
+    });
+  }
 }
+
+// Taking back a repayment removes that money from the Dodla funds in hand:
+// refused when it has already been used for advances or expenses.
+async function fundsCover(c: Tx, sid: number, less: number) {
+  const fundsIn = Math.max(0, (await supplierBooks(c, sid)).util.avail);
+  if (less > fundsIn + 0.5) fail(409, 'This repayment has already been used from your Dodla funds. Only {a} is with you now.', { a: inr(fundsIn) });
+}
+
+// The most a farmer's repayments go beyond what was owed when they were made.
+const overRepaid = (l: Awaited<ReturnType<typeof farmerLedger>>) =>
+  Math.max(0, ...l.rows.filter(r => r.t === 'rep').map(r => Math.min(-r.bal, r.x.amount)));

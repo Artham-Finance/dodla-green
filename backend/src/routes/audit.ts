@@ -56,7 +56,9 @@ function describe(r: { action: string; entity: string; changes: Record<string, a
     const amt = c.amount ?? c.value;
     const name = c.name ?? c.label ?? c.en ?? c.type ?? '';
     const code = c.code ? `${c.code} · ` : '';
-    return [code + name, amt != null ? inr(Number(amt)) : '', c.mode ?? '', c.utr ? 'UTR ' + c.utr : ''].filter(Boolean).join(' · ') + who;
+    return [code + name, amt != null ? inr(Number(amt)) : '', c.mode ?? '', c.utr ? 'UTR ' + c.utr : ''].filter(Boolean).join(' · ')
+      // a deleted record is gone, so its farmer and the reason are kept with the row
+      + (who || (c.farmer_name ? ` · ${c.farmer_name}` : '')) + (c.reason ? ` · Reason: ${c.reason}` : '');
   }
   const parts = Object.entries(c).filter(([k]) => !QUIET.test(k))
     .map(([k, [a, b]]) => `${k.replace(/_/g, ' ')}: ${show(k, a)} → ${show(k, b)}`);

@@ -115,7 +115,7 @@ async function detail(db: Db, kind: Kind, id: number) {
     fid ? q('select * from farmers where id = $1', [fid]).then(r => r[0]) : null,
   ]);
   const lines = (table: string, key: string) => q(`select m.en as material, l.material_id as "materialId", l.qty, l.unit, l.kg, l.rate, l.value from ${table} l join materials m on m.id = l.material_id where l.${key} = $1 order by l.id`);
-  const edits = (k: 'advance' | 'payment') => q(`select by_name as "by", at, from_amount as "fromAmount", to_amount as "toAmount", from_date as "fromDate", to_date as "toDate", from_mode as "fromMode", to_mode as "toMode", note from entry_edits where entry_kind = $1 and entry_id = $2 order by at`, [k, id]);
+  const edits = (k: 'advance' | 'payment' | 'repayment') => q(`select by_name as "by", at, from_amount as "fromAmount", to_amount as "toAmount", from_date as "fromDate", to_date as "toDate", from_mode as "fromMode", to_mode as "toMode", note from entry_edits where entry_kind = $1 and entry_id = $2 order by at`, [k, id]);
 
   // the record's own fields, named for the app
   let record: Record<string, unknown>, extra: Record<string, unknown> = {};
@@ -135,6 +135,7 @@ async function detail(db: Db, kind: Kind, id: number) {
       break;
     case 'farmer_repayment':
       record = { ...base, amount: Number(x.amount), mode: x.mode };
+      extra = { edits: await edits('repayment') };
       break;
     case 'purchase':
       record = { ...base, amount: Number(x.value), kg: Number(x.kg), scanned: x.scanned, editedBy: x.edited_by, editedAt: x.edited_at };

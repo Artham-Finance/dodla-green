@@ -62,6 +62,18 @@ function DocChip({ type, id, label }: { type: OwnerType; id: number; label: stri
   );
 }
 
+// opens the delete page: the entry, what its removal changes, and the reason (31 Dec)
+const DEL = { advance: 'Delete advance', repayment: 'Delete repayment', purchase: 'Delete purchase' } as const;
+function DeleteBtn({ kind, id, farmerId, onClose }: { kind: keyof typeof DEL; id: number; farmerId: number; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <IconBtn block tone="bad" icon="x" label={t(DEL[kind])} onPress={() => {
+      onClose();
+      router.push({ pathname: '/ledger/delete-entry', params: { kind, id: String(id), fid: String(farmerId) } });
+    }} />
+  );
+}
+
 // ── purchase from a farmer (s12b) ──
 export function PurchaseSheet({ p, farmer, farmerId, canEdit, onClose }: { p: Purchase | null; farmer: string; farmerId: number; canEdit: boolean; onClose: () => void }) {
   const { t, lang } = useI18n();
@@ -71,14 +83,19 @@ export function PurchaseSheet({ p, farmer, farmerId, canEdit, onClose }: { p: Pu
         <>
           <LineTable lines={p.lines} />
           <SheetButtons type="purchase" id={p.id} details={[[t('Remarks'), p.remarks || '—']]} />
-          {canEdit ? <Btn kind="plain" label={t('Edit purchase')} onPress={() => { onClose(); router.push({ pathname: '/ledger/buy', params: { fid: String(farmerId), edit: String(p.id) } }); }} /> : null}
+          {canEdit ? (
+            <>
+              <IconBtn block icon="pencil" label={t('Edit purchase')} onPress={() => { onClose(); router.push({ pathname: '/ledger/buy', params: { fid: String(farmerId), edit: String(p.id) } }); }} />
+              <DeleteBtn kind="purchase" id={p.id} farmerId={farmerId} onClose={onClose} />
+            </>
+          ) : null}
         </>
       ) : null}
     </Sheet>
   );
 }
 
-// the change log of an edited advance or payment (.editlog)
+// the change log of an edited advance, payment or repayment (.editlog)
 export function EditLog({ edits }: { edits: Edit[] }) {
   const { t, lang } = useI18n();
   return (
@@ -107,12 +124,13 @@ export function EntrySheet({ kind, x, farmer, farmerId, canEdit, onClose }: { ki
           <KvGrid rows={[[t('Payment mode'), t(x.mode)], x.purpose ? [t('Purpose'), t(x.purpose)] : null, x.remarks ? [t('Remarks'), x.remarks] : null]} />
           {kind !== 'rep' ? <DocChip type={kind === 'adv' ? 'advance' : 'payment'} id={x.id} label={t('Document')} /> : null}
           <EditLog edits={x.edits ?? []} />
-          {kind !== 'rep' && canEdit ? (
-            <IconBtn block icon="pencil" label={kind === 'pay' ? t('Edit payment') : t('Edit advance')} onPress={() => {
+          {canEdit ? (
+            <IconBtn block icon="pencil" label={kind === 'pay' ? t('Edit payment') : kind === 'rep' ? t('Edit repayment') : t('Edit advance')} onPress={() => {
               onClose();
-              router.push({ pathname: '/ledger/edit-entry', params: { kind: kind === 'adv' ? 'advance' : 'payment', id: String(x.id), fid: String(farmerId), amount: String(x.amount), date: x.date, mode: x.mode } });
+              router.push({ pathname: '/ledger/edit-entry', params: { kind: kind === 'adv' ? 'advance' : kind === 'rep' ? 'repayment' : 'payment', id: String(x.id), fid: String(farmerId), amount: String(x.amount), date: x.date, mode: x.mode } });
             }} />
           ) : null}
+          {canEdit && kind !== 'pay' ? <DeleteBtn kind={kind === 'adv' ? 'advance' : 'repayment'} id={x.id} farmerId={farmerId} onClose={onClose} /> : null}
         </>
       ) : null}
     </Sheet>

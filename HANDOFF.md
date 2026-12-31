@@ -639,6 +639,14 @@ node src/keys.js check
   - there is no server, so nothing is shared between devices
   - OCR runs in the browser
 
+## Edit and delete farmer entries (31 Dec 2026, client)
+
+- Master suppliers (main login and sub-users, while Active) can edit **and** delete advances, repayments and purchases. New: `PATCH /repayments/:id`, `POST /advances|repayments|purchases/:id/delete` with `{ why }`. Payments against items supplied can still only be edited (not requested).
+- A delete removes the row, so every balance is worked out without it. The audit trail keeps the whole record with who deleted it, the reason, the farmer and the purchase lines (`app.delete_note`, migration `007`). Attached photos and the edit log are not removed.
+- Refused only when the books would not add up: an advance the farmer has repaid (delete or correct the repayment first), and deleting or lowering a repayment whose money has already been used from the Dodla funds. Raising a repayment is capped at the advance outstanding.
+- Deleting a purchase the farmer was already paid for is allowed: what was paid shows as owed by the farmer.
+- App: the entry sheet has Edit and Delete; Delete opens `ledger/delete-entry.tsx`, which shows the entry and the new balance and asks for the reason.
+
 ## Dodla can add sub-users too (16 Dec 2026, client)
 
 - `POST /suppliers/:id/team`, `PATCH /suppliers/:id/team/:userId`, `POST /suppliers/:id/team/:userId/password`: Admin and Management (the `decide` permission), same rules as the main login (3 active at most, free user ID and mobile; not for a Rejected supplier). Accounts can only see the team.

@@ -101,6 +101,7 @@ function Body({ d, onClose }: { d: Detail; onClose: () => void }) {
     return (
       <>
         <KVGrid rows={[farmerRow, ['Date', fd(r.date)], ['Amount', inr(r.amount)], ['Payment mode', r.mode || '—'], ['Remarks', r.remarks || '—'], recorded]} />
+        {d.edits?.length ? <EditLog edits={d.edits} /> : null}
         {openFarmer}
       </>
     );

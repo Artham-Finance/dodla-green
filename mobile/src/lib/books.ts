@@ -23,7 +23,7 @@ export interface FarmerPage {
   statement: Statement;
   advances: { id: number; date: string; amount: number; mode: string; purpose: string | null; remarks: string | null; edits: Edit[] }[];
   payments: { id: number; date: string; amount: number; mode: string; remarks: string | null; edits: Edit[] }[];
-  repayments: { id: number; date: string; amount: number; mode: string; remarks: string | null }[];
+  repayments: { id: number; date: string; amount: number; mode: string; remarks: string | null; edits: Edit[] }[];
   purchases: { id: number; date: string; value: number; kg: number; remarks: string | null; editedBy: string | null; lines: Line[] }[];
 }
 export interface InvoiceDetail {
